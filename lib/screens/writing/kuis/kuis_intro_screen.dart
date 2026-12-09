@@ -17,15 +17,18 @@ class KuisIntroScreen extends StatelessWidget {
 
   Future<void> _mulai(BuildContext context) async {
     // Layar soal dipilih oleh router. Tunggu hasilnya:
-    // true = anak menekan "Selesai" di layar soal.
+    // true  = anak menekan "Selesai" di layar soal.
+    // false = anak keluar dari level (mis. "Kembali ke Level").
+    // null  = kembali lewat tombol back biasa.
     final selesai = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => kuisLevelScreen(level)),
     );
 
-    // Teruskan sinyal selesai ke peta level, lalu tutup layar pembuka ini.
-    if (selesai == true && context.mounted) {
-      Navigator.pop(context, true);
+    // Teruskan hasilnya ke peta level, lalu tutup layar pembuka ini.
+    // Peta level hanya membuka level berikutnya kalau hasilnya true.
+    if (selesai != null && context.mounted) {
+      Navigator.pop(context, selesai);
     }
   }
 
@@ -107,29 +110,31 @@ class KuisIntroScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
 
+                      // Tiap kartu menampilkan beberapa contoh huruf
+                      // berharakat (dipisah 2 spasi).
                       const _FormCard(
-                        arab: 'بـ',
+                        arab: 'سَـ  بَـ  كِـ',
                         label: 'awal',
                         labelColor: _orange,
                         caption: 'Di depan, menyambung ke kiri',
                       ),
                       const SizedBox(height: 12),
                       const _FormCard(
-                        arab: 'ـبـ',
+                        arab: 'ـلَـ  ـمُـ  ـنِـ  ـلَـ',
                         label: 'tengah',
                         labelColor: _lilac,
                         caption: 'Di tengah, ada sambungan di kedua sisi',
                       ),
                       const SizedBox(height: 12),
                       const _FormCard(
-                        arab: 'ـب',
+                        arab: 'ـلَ  ـفُ  ـبِ',
                         label: 'akhir',
                         labelColor: _green,
                         caption: 'Di belakang, menyambung dari kanan',
                       ),
                       const SizedBox(height: 12),
                       const _FormCard(
-                        arab: 'كتب',
+                        arab: 'كَتَبَ  جَلَسَ',
                         label: 'kata',
                         labelColor: _pink,
                         caption: 'Beberapa huruf sudah tersambung',
@@ -171,7 +176,7 @@ class KuisIntroScreen extends StatelessWidget {
   }
 }
 
-/// Satu baris: contoh bentuk huruf + label warna + keterangan
+/// Satu baris: contoh huruf berharakat + label warna + keterangan
 class _FormCard extends StatelessWidget {
   final String arab;
   final String label;
@@ -191,31 +196,32 @@ class _FormCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
-          // Contoh huruf
+          // Contoh huruf (area dilebarkan supaya muat 3-4 huruf)
           SizedBox(
-            width: 72,
+            width: 112,
             height: 48,
             child: FittedBox(
               fit: BoxFit.scaleDown,
+              alignment: Alignment.center,
               child: Text(
                 arab,
                 textDirection: TextDirection.rtl,
                 style: const TextStyle(
-                  fontSize: 38,
-                  height: 1.2,
+                  fontSize: 34,
+                  height: 1.3,
                   color: _navy,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
 
           // Label + keterangan
           Expanded(

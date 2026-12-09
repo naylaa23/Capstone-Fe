@@ -28,6 +28,15 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
 
   static const int _maks = 3;
 
+  /// Garis penyambung (tatwil), dipakai untuk menggambar bentuk
+  /// awal / tengah / akhir sebuah huruf.
+  static const String _tatwil = '\u0640';
+
+  /// Huruf yang TIDAK menyambung ke huruf sesudahnya.
+  static const Set<String> _tidakMenyambung = {
+    'ا', 'أ', 'إ', 'آ', 'د', 'ذ', 'ر', 'ز', 'و', 'ؤ', 'ء',
+  };
+
   final FlutterTts _tts = FlutterTts();
   final List<HurufMenulis> _dipilih = []; // urutan: Huruf 1, 2, 3
   final List<List<Offset>> _goresan = [];
@@ -50,6 +59,29 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
 
   String _tanpaVokal(String s) =>
       s.endsWith('a') ? s.substring(0, s.length - 1) : s;
+
+  /// Bentuk huruf di kotak Huruf 1/2/3 sesuai posisinya dalam kata:
+  /// - 1 huruf          -> bentuk sendiri
+  /// - huruf pertama    -> bentuk awal   (بـ)
+  /// - huruf di tengah  -> bentuk tengah (ـبـ)
+  /// - huruf terakhir   -> bentuk akhir  (ـب)
+  /// Huruf yang tidak menyambung (alif, dal, dzal, ra, za, waw, hamzah)
+  /// otomatis tidak diberi sambungan ke kiri.
+  String _bentukDiSlot(int i) {
+    final h = _dipilih[i];
+
+    final sambungDariKanan = i > 0 &&
+        !_tidakMenyambung.contains(_dipilih[i - 1].arab) &&
+        h.arab != 'ء';
+
+    final sambungKeKiri = i < _dipilih.length - 1 &&
+        !_tidakMenyambung.contains(h.arab) &&
+        _dipilih[i + 1].arab != 'ء';
+
+    return '${sambungDariKanan ? _tatwil : ''}'
+        '${h.arab}'
+        '${sambungKeKiri ? _tatwil : ''}';
+  }
 
   @override
   void initState() {
@@ -140,17 +172,33 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
       return;
     }
 
-    // TODO: ganti 92 dengan nilai asli dari penilai tulisan (handwriting_scorer)
-    final selesai = await Navigator.push<bool>(
+    // TODO: ganti 92 dengan nilai asli dari penilai tulisan (handwriting_scorer).
+    // Untuk mencoba tampilan "Coba Lagi" dan "Ganti Huruf", ubah jadi 72.
+    final hasil = await Navigator.push<HasilCek>(
       context,
       MaterialPageRoute(
         builder: (_) => AreaCekScreen(kata: _kata, skor: 92),
       ),
     );
 
-    // Kalau anak menekan "Selesai", tutup Area Menulis juga
-    if (selesai == true && mounted) {
-      Navigator.pop(context, true);
+    if (!mounted) return;
+
+    switch (hasil) {
+      case HasilCek.selesai:
+      case HasilCek.gantiHuruf:
+        // Kembali ke halaman pemilihan huruf: semua pilihan dikosongkan
+        setState(() {
+          _dipilih.clear();
+          _goresan.clear();
+          _modeContoh = false;
+        });
+        break;
+      case HasilCek.cobaLagi:
+        // Huruf tetap terpilih, coretan dihapus
+        setState(() => _goresan.clear());
+        break;
+      case null:
+        break; // kembali lewat tombol back, tidak ada yang diubah
     }
   }
 
@@ -294,10 +342,10 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     return [
       Row(
         children: [
-          Expanded(
+          const Expanded(
             child: Text(
               'Pilih huruf (maks. $_maks)',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: _navy,
@@ -422,6 +470,7 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
   }
 
   // Satu slot huruf. Ketuk slot yang terisi untuk melepas hurufnya.
+  // Huruf ditampilkan dalam bentuk awal / tengah / akhir sesuai posisinya.
   Widget _slot(int i) {
     final HurufMenulis? h = i < _dipilih.length ? _dipilih[i] : null;
 
@@ -443,12 +492,20 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
                             border: Border.all(color: _purple, width: 2),
                           ),
                           child: Center(
-                            child: Text(
-                              h.arab,
-                              style: const TextStyle(
-                                fontSize: 38,
-                                height: 1.3,
-                                color: _navy,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                child: Text(
+                                  _bentukDiSlot(i),
+                                  textDirection: TextDirection.rtl,
+                                  style: const TextStyle(
+                                    fontSize: 38,
+                                    height: 1.3,
+                                    color: _navy,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -457,7 +514,7 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
                           painter: DashedBox(color: _purpleSoft, radius: 16),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.55),
+                              color: Colors.white.withValues(alpha: 0.55),
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: const Center(
@@ -695,11 +752,11 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
 
         // Keterangan titik
         if (_modeContoh)
-          Positioned(
+          const Positioned(
             left: 16,
             bottom: 12,
             child: Row(
-              children: const [
+              children: [
                 TitikLegend(warna: Color(0xFF1FA64A), teks: 'Garis'),
                 SizedBox(width: 14),
                 TitikLegend(warna: _orange, teks: 'Titik'),

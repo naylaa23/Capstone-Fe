@@ -57,7 +57,7 @@ class IqroData {
   /// Jilid 1: huruf berfathah. Halaman n berfokus pada huruf ke-n.
   /// Halaman 1 berfokus pada "ba" dan semua huruf (termasuk alif) berfathah.
   static IqroPage _jilid1(int page) {
-    final letters = Hijaiyah.letters;
+    const letters = Hijaiyah.letters;
     final focus = letters[page % letters.length];
     final pool = letters.take(math.min(page + 2, letters.length)).toList();
 
@@ -96,7 +96,7 @@ class IqroData {
         ],
       );
     }
-    final letters = Hijaiyah.letters;
+    const letters = Hijaiyah.letters;
     final cells = <IqroCell>[];
     for (var i = 0; i < 6; i++) {
       final a = letters[(page + i) % letters.length];

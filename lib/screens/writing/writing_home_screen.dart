@@ -129,12 +129,12 @@ class _CombinePreview extends StatelessWidget {
     );
 
     // LTR supaya urutannya sama dengan desain
-    return Directionality(
+    return const Directionality(
       textDirection: TextDirection.ltr,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
-        children: const [
+        children: [
           Text('با', style: arab),
           SizedBox(width: 14),
           Text('=', style: simbol),

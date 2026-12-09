@@ -399,7 +399,7 @@ class _WritingLevelScreenState extends State<WritingLevelScreen>
                   const SizedBox(width: 8),
                   Text(
                     _pakaiNamaLatin ? _guide.nama : _guide.huruf,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: _pakaiNamaLatin ? 28 : 34,
                       height: 1.2,
                       fontWeight: FontWeight.w800,
@@ -726,7 +726,7 @@ class _GuidePainter extends CustomPainter {
           pts[i],
           11 * s,
           Paint()
-            ..color = _green.withOpacity(0.3)
+            ..color = _green.withValues(alpha: 0.3)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.4 * s,
         );

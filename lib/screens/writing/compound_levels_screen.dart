@@ -23,11 +23,11 @@ class CompoundLevelsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Huruf Gabungan')),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
+          const Padding(
+            padding: EdgeInsets.all(16),
             child: Text(
               '${WritingData.compoundLevels} level, gandengkan 2 huruf',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ),
           Expanded(

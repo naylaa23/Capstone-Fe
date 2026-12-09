@@ -16,7 +16,10 @@ dependencies:
   flutter_tts: ^4.0.2       # suara contoh huruf
   camera: ^0.11.0+2         # kamera kustom dengan kotak putus-putus
   image: ^4.2.0             # olah foto untuk penilaian tulisan
+  flutter_svg: ^2.5.1
+  image_picker: ^1.2.4
 
+  http: any
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -26,3 +29,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/images/avatars/

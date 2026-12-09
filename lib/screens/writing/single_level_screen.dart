@@ -162,7 +162,7 @@ class _LevelTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = terbuka ? color : color.withOpacity(0.28);
+    final bg = terbuka ? color : color.withValues(alpha: 0.28);
     final textColor = terbuka ? _navy : const Color(0xFF8C8C8C);
 
     return Material(

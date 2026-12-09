@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'kuis_intro_screen.dart';
+import 'kuis_selesai_dialog.dart';
 
 class QuizLevelsScreen extends StatefulWidget {
   const QuizLevelsScreen({super.key});
@@ -20,9 +21,17 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
   static const Color _pink = Color(0xFFFF8DB8);
 
   // Data contoh (ganti dari ProgressProvider nanti)
-  static const int _jumlahBintang = 12;
   static const int _jumlahLevel = 10;
   static const String _kunciProgress = 'kuis_level_terbuka';
+
+  /// Bintang yang didapat tiap level yang selesai (sementara tetap).
+  static const int _bintangPerLevel = 1;
+
+  /// Jumlah ikon bintang di dialog "Kuis selesai!".
+  static const int _maksBintangDialog = 5;
+
+  // Total bintang anak (data contoh, nanti dari ProgressProvider).
+  int _jumlahBintang = 12;
 
   // Level tertinggi yang sudah terbuka (1..N). Dimuat dari penyimpanan.
   int _levelTerbuka = 1;
@@ -99,6 +108,43 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
       setState(() => _levelTerbuka = berikutnya);
       await _simpanProgress(berikutnya);
     }
+
+    // Level terakhir selesai: tampilkan dialog "Kuis selesai!"
+    if (selesai == true && mounted && level == _jumlahLevel) {
+      await _tampilkanKuisSelesai();
+    }
+  }
+
+  /// Dialog "Kuis selesai!" setelah level terakhir.
+  ///
+  /// CATATAN: level belum melaporkan hasilnya satu per satu, jadi angka di
+  /// sini dihitung sederhana: level hanya selesai kalau dijawab benar, maka
+  /// semua level dihitung benar. Kalau nanti tiap level melaporkan hasilnya,
+  /// ganti [benar] dengan jumlah yang sebenarnya.
+  Future<void> _tampilkanKuisSelesai() async {
+    const benar = _jumlahLevel;
+    const bintangBaru = benar * _bintangPerLevel;
+    final bintangTerisi =
+        (benar / _jumlahLevel * _maksBintangDialog).round();
+    final total = _jumlahBintang + bintangBaru;
+
+    setState(() => _jumlahBintang = total);
+
+    final aksi = await tampilkanKuisSelesaiDialog(
+      context,
+      benar: benar,
+      totalLevel: _jumlahLevel,
+      bintang: bintangTerisi,
+      bintangBaru: bintangBaru,
+      totalBintang: total,
+      maksBintang: _maksBintangDialog,
+    );
+    if (!mounted) return;
+
+    if (aksi == KuisSelesaiAksi.mainLagi) {
+      await _onLevelTap(1); // mulai lagi dari level 1
+    }
+    // KuisSelesaiAksi.kembaliKePeta / null: tetap di peta ini.
   }
 
   @override
@@ -146,15 +192,15 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.star_rounded,
+                        const Icon(Icons.star_rounded,
                             size: 18, color: Color(0xFFFFB800)),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
                           '$_jumlahBintang',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
                             color: _navy,

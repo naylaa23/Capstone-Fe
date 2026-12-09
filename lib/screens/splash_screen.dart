@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
-import '../providers/auth_provider.dart';
 import '../widgets/qalamku_logo.dart';
-import 'auth/login_screen.dart';
-import 'dashboard/dashboard_screen.dart';
 import 'welcome_screen.dart';
 
 /// Layar pembuka sesuai desain: latar putih, logo Qalamku di tengah.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../iqro2/iqro_router_screen.dart';
 import 'iqro_halaman_screen.dart';
 import 'iqro_kartu_screen.dart';
 import 'iqro_router_screen.dart';
@@ -67,14 +68,18 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
     }
   }
 
-  // Pindah ke halaman lain lewat router (tiap halaman = satu file)
+  // Pindah ke halaman lain lewat router (tiap halaman = satu file).
+  // Jilid 2 memakai router Jilid 2, selain itu memakai router Jilid 1.
   void _pindah(int arah) {
     _tts.stop();
+
+    final tujuan = widget.jilid == 2
+        ? iqroJilid2Screen(widget.halaman + arah)
+        : iqroHalamanScreen(widget.halaman + arah);
+
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => iqroHalamanScreen(widget.halaman + arah),
-      ),
+      MaterialPageRoute(builder: (_) => tujuan),
     );
   }
 
@@ -168,7 +173,7 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
         style: ElevatedButton.styleFrom(
           backgroundColor: _blue,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: _blue.withOpacity(0.45),
+          disabledBackgroundColor: _blue.withValues(alpha: 0.45),
           disabledForegroundColor: Colors.white70,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -216,8 +221,8 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
           style: ElevatedButton.styleFrom(
             backgroundColor: bg,
             foregroundColor: fg,
-            disabledBackgroundColor: bg.withOpacity(0.45),
-            disabledForegroundColor: fg.withOpacity(0.6),
+            disabledBackgroundColor: bg.withValues(alpha: 0.45),
+            disabledForegroundColor: fg.withValues(alpha: 0.6),
             elevation: 0,
             padding: EdgeInsets.zero,
             shape: RoundedRectangleBorder(

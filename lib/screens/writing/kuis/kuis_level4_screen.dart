@@ -8,13 +8,18 @@ class KuisLevel4Screen extends StatelessWidget {
   static const _soal = KuisSuaraSoal(
     bentuk: 'tengah',
     bentukLabel: 'Bentuk tengah',
-    huruf: 'ـبـ',
+    huruf: 'ـمُـ',
     caption: 'di tengah kata!',
-    contoh: 'با',
+    contoh: 'ـمُـ',
+    bacaan: 'mu', // tampil di sheet "Waktu habis!" dan kartu mikrofon
   );
 
   @override
   Widget build(BuildContext context) {
-    return const KuisSuaraView(level: 4, soal: _soal);
+    return const KuisSuaraView(
+      level: 4, // sebelumnya 2, sudah dibetulkan
+      soal: _soal,
+      batasWaktuDetik: 30, // durasi level ini, dalam detik
+    );
   }
 }

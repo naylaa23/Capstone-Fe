@@ -105,6 +105,8 @@ class IqroKartu extends StatelessWidget {
                   child: _baris(
                     d.baris[r],
                     garisBawah: d.tampilkanGaris && r < d.baris.length - 1,
+                    // Garis bawah berupa titik-titik untuk baris di barisGarisPutus
+                    garisPutus: d.barisGarisPutus.contains(r),
                     // Garis vertikal tidak dipakai di baris judul dan di
                     // baris yang didaftarkan di barisTanpaPembagi
                     pakaiPembagi: d.tampilkanGaris &&
@@ -124,6 +126,7 @@ class IqroKartu extends StatelessWidget {
   Widget _baris(
     List<String> sel, {
     required bool garisBawah,
+    required bool garisPutus,
     required bool pakaiPembagi,
     required int? hurufPerBalok,
   }) {
@@ -136,43 +139,83 @@ class IqroKartu extends StatelessWidget {
       return i == setengah;
     }
 
+    final isiBaris = Directionality(
+      textDirection: TextDirection.rtl,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < sel.length; i++) ...[
+            if (adaGarisSebelum(i)) Container(width: 2, color: _purple),
+            Expanded(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    sel[i],
+                    style: const TextStyle(
+                      fontSize: 32,
+                      height: 1.3,
+                      color: _navy,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    // Garis bawah titik-titik
+    if (garisBawah && garisPutus) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          isiBaris,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 3,
+            child: CustomPaint(
+              painter: _GarisTitik(_purple.withValues(alpha: 0.7)),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // Garis bawah lurus (biasa)
     return Container(
       decoration: BoxDecoration(
         border: garisBawah
             ? Border(
                 bottom: BorderSide(
-                  color: _purple.withOpacity(0.55),
+                  color: _purple.withValues(alpha: 0.55),
                   width: 1,
                 ),
               )
             : null,
       ),
-      child: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (int i = 0; i < sel.length; i++) ...[
-              if (adaGarisSebelum(i)) Container(width: 2, color: _purple),
-              Expanded(
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      sel[i],
-                      style: const TextStyle(
-                        fontSize: 32,
-                        height: 1.3,
-                        color: _navy,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+      child: isiBaris,
     );
   }
+}
+
+/// Garis horizontal berupa titik-titik kecil.
+class _GarisTitik extends CustomPainter {
+  final Color color;
+
+  const _GarisTitik(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (double x = 4; x < size.width; x += 6) {
+      canvas.drawCircle(Offset(x, size.height / 2), 1, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GarisTitik old) => old.color != color;
 }

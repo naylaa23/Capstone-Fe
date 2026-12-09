@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Kuis Level 7 (Suara -> Teks): anak mendengar bunyi huruf, lalu memilih
-/// huruf bentuk akhir (yang tidak menyambung) dari 4 pilihan. Menutup layar
-/// dengan Navigator.pop(context, true) saat "Selesai" ditekan.
+import 'kuis_waktu_mixin.dart';
+import 'salah_kuis_sheet.dart';
+
+/// Kuis Level 7 (Suara -> Teks): anak mendengar suara, lalu memilih huruf.
+/// Menutup layar dengan Navigator.pop(context, true) saat "Selesai" ditekan.
 class KuisLevel7Screen extends StatefulWidget {
   const KuisLevel7Screen({super.key});
 
@@ -12,60 +14,95 @@ class KuisLevel7Screen extends StatefulWidget {
   State<KuisLevel7Screen> createState() => _KuisLevel7ScreenState();
 }
 
-class _Opsi {
-  final String huruf;
-  final Color warna;
-  final String label;
-
-  const _Opsi({
-    required this.huruf,
-    required this.warna,
-    required this.label,
-  });
-}
-
-class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
+class _KuisLevel7ScreenState extends State<KuisLevel7Screen>
+    with SingleTickerProviderStateMixin, KuisWaktuMixin {
+  // Warna diambil dari pixel desain.
   static const Color _background = Color(0xFFFFF4D1);
   static const Color _navy = Color(0xFF231A4A);
-  static const Color _tagHijau = Color(0xFF4CD787); // Bentuk akhir
-  static const Color _tagUngu = Color(0xFF7047E6);
-  static const Color _tagOrange = Color(0xFFFF9E42); // warna teks "Ketuk"
+  static const Color _ketukOrange = Color(0xFFF2711C);
+  static const Color _tagOrange = Color(0xFFFF9E42);
+  static const Color _tagPurple = Color(0xFF6C4DF0);
   static const Color _progressDone = Color(0xFFF0558B);
   static const Color _progressOn = Color(0xFF7047E6);
   static const Color _progressOff = Color(0xFFFCD6E6);
   static const Color _musicBlue = Color(0xFF1F75E6);
+  static const Color _kuning = Color(0xFFFFD43B);
+  static const Color _biru = Color(0xFF6BB8FF);
+  static const Color _pinkKartu = Color(0xFFFF8DB8);
+  static const Color _hijauKartu = Color(0xFF4CD787);
   static const Color _benar = Color(0xFF4CD787);
   static const Color _salahWarna = Color(0xFFFF8A8A);
   static const Color _bintangWarna = Color(0xFFFFBD1B);
 
+  // Warna kartu pilihan (urut: kiri atas, kanan atas, kiri bawah, kanan bawah)
+  static const List<Color> _warnaKartu = [
+    _kuning,
+    _biru,
+    _pinkKartu,
+    _hijauKartu,
+  ];
+
   // Data soal Level 7
   static const int _level = 7;
   static const int _totalLevel = 10;
+  static const String _suara = 'ـعُ'; // teks Arab yang diucapkan
   static const String _bentukLabel = 'Bentuk akhir';
-  static const String _jenis = 'Suara → Teks';
-  static const String _perintah = 'Dengarkan, lalu pilih huruf';
   static const String _caption = 'yang kamu dengar di akhir kata';
-  static const String _catatan =
-      'Ingat: huruf ini tidak menyambung ke huruf sesudahnya.';
-  static const String _suaraSoal = 'وا'; // bunyi yang diputar tombol musik
-  static const int _indexBenar = 1; // posisi jawaban benar di _opsi
+  static const List<String> _pilihan = ['ـفُ', 'ـقُ', 'ـغُ', 'ـعُ'];
 
-  static const List<_Opsi> _opsi = [
-    _Opsi(huruf: 'ـر', warna: Color(0xFFFFD43B), label: 'akhir'),
-    _Opsi(huruf: 'ـو', warna: Color(0xFF6BB8FF), label: 'akhir'),
-    _Opsi(huruf: 'ـد', warna: Color(0xFFFF8DB8), label: 'akhir'),
-    _Opsi(huruf: 'ـذ', warna: Color(0xFF4CD787), label: 'akhir'),
+  // Bentuk tiap pilihan (urutan sama dengan _pilihan). Dipakai untuk teks
+  // di sheet "Belum tepat". Semua pilihan di level ini berbentuk akhir,
+  // jadi jawaban salah selalu dijelaskan sebagai "huruf yang berbeda".
+  static const List<String> _bentukPilihan = [
+    'akhir',
+    'akhir',
+    'akhir',
+    'akhir',
   ];
+
+  // Jawaban benar = ـعُ (index 3), sama dengan suara yang diputar.
+  // Kalau urutan _pilihan diubah, sesuaikan angka ini.
+  static const int _indexBenar = 3;
+
+  // ---- Pengaturan timer (dipakai KuisWaktuMixin) ----
+
+  /// Batas waktu level ini dalam detik.
+  /// 5 detik = untuk tes. Ganti ke angka sebenarnya (mis. 30) setelah tes.
+  @override
+  int get batasDetik => 5;
+
+  /// Cara baca latin yang tampil di sheet "Waktu habis!".
+  @override
+  String? get bacaanWaktuHabis => "'u";
+
+  @override
+  bool get sudahSelesai => _selesai;
+
+  /// Waktu habis dihitung sebagai salah (tidak dapat bintang).
+  @override
+  void saatWaktuHabis() {
+    setState(() {
+      _salah++;
+      _salahIndex = null;
+    });
+  }
 
   final FlutterTts _tts = FlutterTts();
 
-  final Set<int> _salahDipilih = {}; // pilihan yang sudah salah
-  bool _adaSalah = false; // jawaban terakhir salah
+  int _salah = 0; // berapa kali salah
+  int? _salahIndex; // pilihan salah yang terakhir diketuk
   bool _selesai = false; // sudah menjawab benar
   int _bintang = 0;
 
   @override
+  void initState() {
+    super.initState();
+    mulaiWaktu();
+  }
+
+  @override
   void dispose() {
+    waktu.dispose();
     _tts.stop();
     super.dispose();
   }
@@ -74,7 +111,7 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
     try {
       await _tts.setLanguage('ar');
       await _tts.setSpeechRate(0.4);
-      await _tts.speak(_suaraSoal);
+      await _tts.speak(_suara);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -84,18 +121,61 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
     }
   }
 
-  void _pilih(int index) {
-    if (_selesai || _salahDipilih.contains(index)) return;
-    setState(() {
-      if (index == _indexBenar) {
+  void _pilih(int i) {
+    if (_selesai) return;
+    if (i == _indexBenar) {
+      hentikanWaktu(); // timer berhenti saat jawaban benar
+      setState(() {
         _selesai = true;
-        _adaSalah = false;
-        _bintang = _salahDipilih.isEmpty ? 1 : 0; // bintang jika sekali jalan
-      } else {
-        _salahDipilih.add(index);
-        _adaSalah = true;
-      }
-    });
+        _salahIndex = null;
+        _bintang =
+            _salah == 0 ? 1 : 0; // bintang jika benar di percobaan pertama
+      });
+    } else {
+      setState(() {
+        _salah++;
+        _salahIndex = i;
+      });
+      _tampilkanSalah(i);
+    }
+  }
+
+  /// Sheet "Belum tepat". Timer berhenti sementara selama sheet terbuka,
+  /// lalu lanjut saat anak menekan "Coba lagi".
+  Future<void> _tampilkanSalah(int i) async {
+    hentikanWaktu();
+
+    final bentukDipilih = _bentukPilihan[i];
+    final bentukBenar = _bentukPilihan[_indexBenar];
+
+    // Kalau bentuknya beda: jelaskan bentuknya.
+    // Kalau bentuknya sama tapi hurufnya lain: jelaskan itu huruf lain.
+    final pesan = bentukDipilih != bentukBenar
+        ? [
+            'Kamu memilih bentuk $bentukDipilih.',
+            'Yang terletak di $bentukBenar kata adalah:',
+          ]
+        : [
+            'Itu huruf yang berbeda.',
+            'Yang kamu dengar adalah:',
+          ];
+
+    await tampilkanSalahKuisSheet(
+      context,
+      pesan: pesan,
+      hurufBenar: _pilihan[_indexBenar],
+      labelBenar: bentukBenar,
+      onDengarSuara: _putarSuara,
+    );
+
+    if (!mounted || _selesai) return;
+    waktu.forward(); // lanjutkan timer dari sisa waktu
+  }
+
+  Color _warnaPilihan(int i) {
+    if (_selesai && i == _indexBenar) return _benar;
+    if (_salahIndex == i) return _salahWarna;
+    return _warnaKartu[i % _warnaKartu.length];
   }
 
   @override
@@ -111,17 +191,21 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
               _header(),
               const SizedBox(height: 12),
               _progress(),
+              const SizedBox(height: 10),
+              barWaktu(),
               const SizedBox(height: 16),
+
+              // Isi soal bisa di-scroll supaya tidak overflow di layar kecil
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _kartuSoal(),
-                      const SizedBox(height: 12),
-                      _grid(),
                       const SizedBox(height: 14),
-                      if (_adaSalah && !_selesai)
+                      _kartuPilihanGrid(),
+                      const SizedBox(height: 14),
+                      if (_salahIndex != null && !_selesai)
                         _pesan('Belum tepat, coba lagi ya', _salahWarna),
                       if (_selesai)
                         _pesan(
@@ -134,6 +218,7 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
                   ),
                 ),
               ),
+
               if (_selesai) ...[
                 const SizedBox(height: 12),
                 SizedBox(
@@ -229,15 +314,15 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
     );
   }
 
-  // Bar progress bersegmen: pink = level lewat, ungu = level sekarang,
-  // pink muda = level berikutnya.
+  // Bar progress: level lewat = pink tua, level ini = ungu, sisanya pink muda
   Widget _progress() {
     return Row(
       children: List.generate(_totalLevel, (i) {
+        final nomor = i + 1;
         final Color warna;
-        if (i < _level - 1) {
+        if (nomor < _level) {
           warna = _progressDone;
-        } else if (i == _level - 1) {
+        } else if (nomor == _level) {
           warna = _progressOn;
         } else {
           warna = _progressOff;
@@ -267,64 +352,40 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Wrap: kalau layar sempit, tag otomatis turun ke baris bawah
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              _tag(_bentukLabel, _tagOrange),
+              _tag('Suara → Teks', _tagPurple),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Dengarkan, lalu pilih huruf',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _navy,
+            ),
+          ),
+          const SizedBox(height: 4),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: [
-                        _tag(_bentukLabel, _tagHijau),
-                        _tag(_jenis, _tagUngu),
-                      ],
+                child: GestureDetector(
+                  onTap: _putarSuara,
+                  child: const Text(
+                    'Ketuk ♪',
+                    style: TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                      color: _ketukOrange,
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      _perintah,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _navy,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // Petunjuk "Ketuk" + ikon musik
-                    Text.rich(
-                      TextSpan(
-                        children: const [
-                          TextSpan(text: 'Ketuk '),
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Icon(Icons.music_note_rounded,
-                                size: 30, color: _tagOrange),
-                          ),
-                        ],
-                      ),
-                      style: GoogleFonts.cairo(
-                        fontSize: 32,
-                        height: 1.3,
-                        fontWeight: FontWeight.w800,
-                        color: _tagOrange,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      _caption,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _navy,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              // Tombol bulat biru untuk memutar suara
               Material(
                 color: _musicBlue,
                 shape: const CircleBorder(),
@@ -332,8 +393,8 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
                   customBorder: const CircleBorder(),
                   onTap: _putarSuara,
                   child: const SizedBox(
-                    width: 58,
-                    height: 58,
+                    width: 56,
+                    height: 56,
                     child: Icon(Icons.music_note_rounded,
                         size: 28, color: Colors.white),
                   ),
@@ -341,13 +402,13 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          // Catatan kecil khusus huruf yang tidak menyambung
+          const SizedBox(height: 4),
+          // Font sama persis dengan "Dengarkan, lalu pilih huruf"
           const Text(
-            _catatan,
+            _caption,
             style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
               color: _navy,
             ),
           ),
@@ -374,95 +435,78 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
     );
   }
 
-  // Pilihan jawaban 2 x 2
-  Widget _grid() {
+  // Kartu pilihan disusun 2 kolom (grid 2x2)
+  Widget _kartuPilihanGrid() {
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(child: _kartuOpsi(0)),
-            const SizedBox(width: 12),
-            Expanded(child: _kartuOpsi(1)),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(child: _kartuOpsi(2)),
-            const SizedBox(width: 12),
-            Expanded(child: _kartuOpsi(3)),
-          ],
-        ),
+        for (int baris = 0; baris < _pilihan.length; baris += 2) ...[
+          if (baris > 0) const SizedBox(height: 13),
+          Row(
+            children: [
+              Expanded(child: _kartuPilihan(baris)),
+              const SizedBox(width: 13),
+              if (baris + 1 < _pilihan.length)
+                Expanded(child: _kartuPilihan(baris + 1))
+              else
+                const Expanded(child: SizedBox()),
+            ],
+          ),
+        ],
       ],
     );
   }
 
-  Widget _kartuOpsi(int index) {
-    final o = _opsi[index];
-    final salah = _salahDipilih.contains(index);
-    final benar = _selesai && index == _indexBenar;
+  Widget _kartuPilihan(int i) {
+    final terpilihBenar = _selesai && i == _indexBenar;
+    final terpilihSalah = _salahIndex == i;
 
-    // Pilihan yang salah dipudarkan; jawaban benar diberi garis navy
-    return Opacity(
-      opacity: salah ? 0.35 : 1,
+    return AspectRatio(
+      aspectRatio: 1.29, // lebar : tinggi kartu pilihan di desain
       child: Material(
-        color: o.warna,
-        borderRadius: BorderRadius.circular(20),
+        color: _warnaPilihan(i),
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => _pilih(index),
-          child: Container(
-            height: 130,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: benar ? Border.all(color: _navy, width: 3) : null,
-            ),
-            child: Stack(
-              children: [
-                Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => _pilih(i),
+          child: Stack(
+            children: [
+              // Huruf di tengah kartu
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
-                      o.label,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: _navy,
-                      ),
-                    ),
-                  ),
-                ),
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: Text(
-                      o.huruf,
+                      _pilihan[i],
                       textDirection: TextDirection.rtl,
-                      style: GoogleFonts.cairo(
-                        fontSize: 56,
-                        height: 1.3,
-                        fontWeight: FontWeight.w800,
+                      style: GoogleFonts.amiri(
+                        fontSize: 60,
+                        height: 1.4,
                         color: _navy,
                       ),
                     ),
                   ),
                 ),
-                if (benar)
-                  const Positioned(
-                    right: 10,
-                    top: 10,
-                    child: Icon(Icons.check_circle_rounded,
-                        size: 22, color: _navy),
-                  ),
-              ],
-            ),
+              ),
+
+              // Tanda benar
+              if (terpilihBenar)
+                const Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Icon(Icons.check_circle_rounded,
+                      size: 24, color: Colors.white),
+                ),
+
+              // Tanda salah
+              if (terpilihSalah)
+                const Positioned(
+                  top: 10,
+                  right: 10,
+                  child:
+                      Icon(Icons.cancel_rounded, size: 24, color: Colors.white),
+                ),
+            ],
           ),
         ),
       ),
@@ -474,7 +518,7 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: warna.withOpacity(0.25),
+        color: warna.withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Text(

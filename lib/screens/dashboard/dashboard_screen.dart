@@ -1,162 +1,292 @@
 import 'package:flutter/material.dart';
 import '../writing/kuis/kuis_level_screen.dart';
-import '../writing/membaca/iqro_router_screen.dart';
+import '../writing/iqro_jilid_screen.dart';
 import '../writing/menulis/area_menulis_screen.dart';
+import '../room/room_kuis_screen.dart';
+import '../profile/profil_screen.dart';
+import '../profile/informasi_akun_screen.dart';
 
-class DashboardScreen extends StatelessWidget {
+/// Layar utama dengan bar navigasi bawah: Beranda, Room, Profil.
+class DashboardScreen extends StatefulWidget {
   final String nama;
 
-  const DashboardScreen({super.key, this.nama = 'Aisyah'});
+  const DashboardScreen({super.key, this.nama = 'Ferdi Saputra'});
 
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
   static const Color _background = Color(0xFFFFF3D6);
-  static const Color _navy = Color(0xFF2A1B6B);
-  static const Color _orange = Color(0xFFFF9A4D);
-  static const Color _green = Color(0xFF4CD787);
-  static const Color _purple = Color(0xFFB39DFA);
-  static const Color _pink = Color(0xFFFF6B9A);
 
-  static const String _levelLabel = 'Level 2: Huruf Dasar';
-  static const double _levelProgress = 0.4; // 0.0 - 1.0
+  int _tab = 0; // 0 = Beranda, 1 = Room, 2 = Profil
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _background,
-      body: SafeArea(
+      // IndexedStack menjaga isi tiap tab tetap hidup saat berpindah tab
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          _BerandaTab(nama: widget.nama),
+          const RoomKuisScreen(),
+          const ProfilScreen(),
+        ],
+      ),
+      bottomNavigationBar: _BarNavigasi(
+        indeks: _tab,
+        onPilih: (i) => setState(() => _tab = i),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------
+// Bar navigasi bawah
+// ---------------------------------------------------------------
+class _BarNavigasi extends StatelessWidget {
+  final int indeks;
+  final ValueChanged<int> onPilih;
+
+  const _BarNavigasi({required this.indeks, required this.onPilih});
+
+  static const Color _navy = Color(0xFF2A1B6B);
+  static const Color _purpleDark = Color(0xFF4A2BB8);
+  static const Color _aktifBg = Color(0xFFE6DDFB);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 12,
+            offset: Offset(0, -2),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.max,
             children: [
-              // Header
-              Row(
+              _item(0, Icons.home_outlined, Icons.home_rounded, 'Beranda'),
+              _item(1, Icons.emoji_events_outlined, Icons.emoji_events_rounded,
+                  'Room'),
+              _item(2, Icons.person_outline_rounded, Icons.person_rounded,
+                  'Profil'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _item(int i, IconData ikon, IconData ikonAktif, String label) {
+    final aktif = indeks == i;
+
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onPilih(i),
+        // Row (bukan Center) supaya tinggi tab hanya setinggi isinya
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              decoration: BoxDecoration(
+                color: aktif ? _aktifBg : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Image.asset(
-                    'assets/images/logo dashboard.png',
-                    width: 55,
-                    height: 55,
-                    fit: BoxFit.contain,
+                  Icon(
+                    aktif ? ikonAktif : ikon,
+                    size: 24,
+                    color: aktif ? _purpleDark : _navy,
                   ),
-                  const SizedBox(width: 17),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Selamat datang,',
-                        style: TextStyle(fontSize: 17, color: _navy),
-                      ),
-                      Text(
-                        'Halo, $nama !',
-                        style: const TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w800,
-                          color: _navy,
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+                      color: aktif ? _purpleDark : _navy,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 44), // jarak ke "Mau belajar apa hari ini?"
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-              const Text(
-                'Mau belajar apa hari ini?',
-                style: TextStyle(fontSize: 15, color: _navy),
+// ---------------------------------------------------------------
+// Tab sementara (tidak dipakai lagi, boleh dihapus)
+// ---------------------------------------------------------------
+class _TabKosong extends StatelessWidget {
+  final String judul;
+  final String keterangan;
+
+  const _TabKosong({required this.judul, required this.keterangan});
+
+  static const Color _navy = Color(0xFF2A1B6B);
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              judul,
+              style: const TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.w800,
+                color: _navy,
               ),
-              const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              keterangan,
+              style: const TextStyle(fontSize: 14, color: _navy),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-              // Menu
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      _MenuCard(
-                        color: _orange,
-                        title: 'Membaca\nIqro',
-                        subtitle: 'Jilid 1 dan 2, ada suara',
-                        icon: const Icon(Icons.menu_book_rounded,
-                            size: 40, color: _orange),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => iqroHalamanScreen(1),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      _MenuCard(
-                        color: _green,
-                        title: 'Menulis',
-                        subtitle: 'Tulis di layar, dapat bintang',
-                        icon: const Icon(Icons.edit_rounded,
-                            size: 40, color: _green),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const AreaMenulisScreen(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      _MenuCard(
-                        color: _purple,
-                        title: 'Kuis',
-                        subtitle: '10 level huruf sambung',
-                        icon: const Text(
-                          '?',
-                          style: TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.w900,
-                            color: _navy,
-                          ),
-                        ),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const QuizLevelsScreen(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
+// ---------------------------------------------------------------
+// Isi tab Beranda
+// ---------------------------------------------------------------
+class _BerandaTab extends StatelessWidget {
+  final String nama;
 
-              // Progress level
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
+  const _BerandaTab({required this.nama});
+
+  static const Color _navy = Color(0xFF2A1B6B);
+  static const Color _orange = Color(0xFFFF9A4D);
+  static const Color _green = Color(0xFF4CD787);
+  static const Color _purple = Color(0xFFB39DFA);
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            Row(
+              children: [
+                Image.asset(
+                  'assets/images/logo dashboard.png',
+                  width: 55,
+                  height: 55,
+                  fit: BoxFit.contain,
                 ),
-                child: Column(
+                const SizedBox(width: 17),
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      _levelLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                      'Selamat datang,',
+                      style: TextStyle(fontSize: 17, color: _navy),
+                    ),
+                    Text(
+                      'Halo, $nama!',
+                      style: const TextStyle(
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
                         color: _navy,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: _levelProgress,
-                        minHeight: 10,
-                        backgroundColor: const Color(0xFFEDE9FE),
-                        valueColor: const AlwaysStoppedAnimation(_pink),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 44), // jarak ke "Mau belajar apa hari ini?"
+
+            const Text(
+              'Mau belajar apa hari ini?',
+              style: TextStyle(fontSize: 15, color: _navy),
+            ),
+            const SizedBox(height: 12),
+
+            // Menu
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    _MenuCard(
+                      color: _orange,
+                      title: 'Membaca\nIqro',
+                      subtitle: 'Jilid 1 dan 2, ada suara',
+                      icon: const Icon(Icons.menu_book_rounded,
+                          size: 40, color: _orange),
+                      // Buka layar "Pilih jilid" dulu, bukan langsung Jilid 1
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const IqroJilidScreen(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _MenuCard(
+                      color: _green,
+                      title: 'Menulis',
+                      subtitle: 'Tulis di layar, dapat bintang',
+                      icon: const Icon(Icons.edit_rounded,
+                          size: 40, color: _green),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AreaMenulisScreen(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _MenuCard(
+                      color: _purple,
+                      title: 'Kuis',
+                      subtitle: '10 level huruf sambung',
+                      icon: const Text(
+                        '?',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w900,
+                          color: _navy,
+                        ),
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const QuizLevelsScreen(),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

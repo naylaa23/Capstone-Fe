@@ -6,6 +6,8 @@ import '../dashboard/dashboard_screen.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
+const bool useMock = true;
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -60,10 +62,23 @@ class _LoginScreenState extends State<LoginScreen> {
       _passError = false;
     });
 
+     if (useMock) {                 // <-- 2. TAMBAH BLOK INI
+      await Future.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
+      setState(() => _loading = false);
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const DashboardScreen(nama: 'Ferdi Saputra')),
+      );
+      return;
+    }
+
     // CATATAN HOST IP:
     // 1. Android Emulator    -> 'http://10.0.2.2:3000/api'
     // 2. HP Fisik (Samsung)  -> 'http://<IP_WIFI_LAPTOP>:3000/api' (Contoh: 'http://192.168.1.15:3000/api')
-    const String baseUrl = 'https://limeade-shack-seismic.ngrok-free.dev/api';
+    //const String baseUrl = 'https://limeade-shack-seismic.ngrok-free.dev/api';
+    const String baseUrl = 'http://10.0.2.2:3000/api';
+    
 
     try {
       final response = await http.post(

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'kuis_waktu_mixin.dart';
+import 'salah_kuis_sheet.dart';
+
 /// Kuis Level 1 (Suara -> Teks): anak mendengar suara, lalu memilih huruf.
 /// Menutup layar dengan Navigator.pop(context, true) saat "Selesai" ditekan.
 class KuisLevel1Screen extends StatefulWidget {
@@ -11,7 +14,8 @@ class KuisLevel1Screen extends StatefulWidget {
   State<KuisLevel1Screen> createState() => _KuisLevel1ScreenState();
 }
 
-class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
+class _KuisLevel1ScreenState extends State<KuisLevel1Screen>
+    with SingleTickerProviderStateMixin, KuisWaktuMixin {
   // Warna diambil dari pixel desain.
   static const Color _background = Color(0xFFFFF4D1);
   static const Color _navy = Color(0xFF231A4A);
@@ -23,19 +27,58 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
   static const Color _musicBlue = Color(0xFF1F75E6);
   static const Color _kuning = Color(0xFFFFD43B);
   static const Color _biru = Color(0xFF6BB8FF);
+  static const Color _pinkKartu = Color(0xFFFF8DB8);
+  static const Color _hijauKartu = Color(0xFF4CD787);
   static const Color _benar = Color(0xFF4CD787);
   static const Color _salahWarna = Color(0xFFFF8A8A);
   static const Color _bintangWarna = Color(0xFFFFBD1B);
+
+  // Warna kartu pilihan (urut: kiri atas, kanan atas, kiri bawah, kanan bawah)
+  static const List<Color> _warnaKartu = [
+    _kuning,
+    _biru,
+    _pinkKartu,
+    _hijauKartu,
+  ];
 
   // Data soal Level 1
   static const int _level = 1;
   static const int _totalLevel = 10;
   static const String _suara = 'با'; // teks Arab yang diucapkan
-  static const String _bentuk = 'awal'; // label kecil di kartu pilihan
   static const String _bentukLabel = 'Bentuk awal';
   static const String _caption = 'yang kamu dengar di awal kata';
-  static const List<String> _pilihan = ['بـ', 'مـ'];
-  static const int _indexBenar = 0;
+  static const List<String> _pilihan = ['سَـ', 'نِـ', 'بَـ', 'ـبَ'];
+
+  // Bentuk tiap pilihan (urutan sama dengan _pilihan). Dipakai untuk teks
+  // di sheet "Belum tepat".
+  static const List<String> _bentukPilihan = ['awal', 'awal', 'awal', 'akhir'];
+
+  // Jawaban benar = بَـ (index 2), sesuai suara "با" di awal kata.
+  // Kalau urutan _pilihan diubah, sesuaikan angka ini.
+  static const int _indexBenar = 2;
+
+  // ---- Pengaturan timer (dipakai KuisWaktuMixin) ----
+
+  /// Batas waktu level ini dalam detik.
+  /// 5 detik = untuk tes. Ganti ke angka sebenarnya (mis. 30) setelah tes.
+  @override
+  int get batasDetik => 5;
+
+  /// Cara baca latin yang tampil di sheet "Waktu habis!".
+  @override
+  String? get bacaanWaktuHabis => 'ba';
+
+  @override
+  bool get sudahSelesai => _selesai;
+
+  /// Waktu habis dihitung sebagai salah (tidak dapat bintang).
+  @override
+  void saatWaktuHabis() {
+    setState(() {
+      _salah++;
+      _salahIndex = null;
+    });
+  }
 
   final FlutterTts _tts = FlutterTts();
 
@@ -45,7 +88,14 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
   int _bintang = 0;
 
   @override
+  void initState() {
+    super.initState();
+    mulaiWaktu();
+  }
+
+  @override
   void dispose() {
+    waktu.dispose();
     _tts.stop();
     super.dispose();
   }
@@ -67,23 +117,58 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
   void _pilih(int i) {
     if (_selesai) return;
     if (i == _indexBenar) {
+      hentikanWaktu(); // timer berhenti saat jawaban benar
       setState(() {
         _selesai = true;
         _salahIndex = null;
-        _bintang = _salah == 0 ? 1 : 0; // bintang jika benar di percobaan pertama
+        _bintang =
+            _salah == 0 ? 1 : 0; // bintang jika benar di percobaan pertama
       });
     } else {
       setState(() {
         _salah++;
         _salahIndex = i;
       });
+      _tampilkanSalah(i);
     }
+  }
+
+  /// Sheet "Belum tepat". Timer berhenti sementara selama sheet terbuka,
+  /// lalu lanjut saat anak menekan "Coba lagi".
+  Future<void> _tampilkanSalah(int i) async {
+    hentikanWaktu();
+
+    final bentukDipilih = _bentukPilihan[i];
+    final bentukBenar = _bentukPilihan[_indexBenar];
+
+    // Kalau bentuknya beda: jelaskan bentuknya.
+    // Kalau bentuknya sama tapi hurufnya lain: jelaskan itu huruf lain.
+    final pesan = bentukDipilih != bentukBenar
+        ? [
+            'Kamu memilih bentuk $bentukDipilih.',
+            'Yang terletak di $bentukBenar kata adalah:',
+          ]
+        : [
+            'Itu huruf yang berbeda.',
+            'Yang kamu dengar adalah:',
+          ];
+
+    await tampilkanSalahKuisSheet(
+      context,
+      pesan: pesan,
+      hurufBenar: _pilihan[_indexBenar],
+      labelBenar: bentukBenar,
+      onDengarSuara: _putarSuara,
+    );
+
+    if (!mounted || _selesai) return;
+    waktu.forward(); // lanjutkan timer dari sisa waktu
   }
 
   Color _warnaPilihan(int i) {
     if (_selesai && i == _indexBenar) return _benar;
     if (_salahIndex == i) return _salahWarna;
-    return i == 0 ? _kuning : _biru;
+    return _warnaKartu[i % _warnaKartu.length];
   }
 
   @override
@@ -99,22 +184,36 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
               _header(),
               const SizedBox(height: 12),
               _progress(),
+              const SizedBox(height: 10),
+              barWaktu(),
               const SizedBox(height: 16),
-              _kartuSoal(),
-              const SizedBox(height: 14),
-              _kartuPilihanRow(),
-              const SizedBox(height: 14),
-              if (_salahIndex != null && !_selesai)
-                _pesan('Belum tepat, coba lagi ya', _salahWarna),
-              if (_selesai)
-                _pesan(
-                  _bintang > 0
-                      ? 'Benar! Kamu dapat 1 bintang'
-                      : 'Benar! Lain kali coba sekali jalan ya',
-                  _benar,
+
+              // Isi soal bisa di-scroll supaya tidak overflow di layar kecil
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _kartuSoal(),
+                      const SizedBox(height: 14),
+                      _kartuPilihanGrid(),
+                      const SizedBox(height: 14),
+                      if (_salahIndex != null && !_selesai)
+                        _pesan('Belum tepat, coba lagi ya', _salahWarna),
+                      if (_selesai)
+                        _pesan(
+                          _bintang > 0
+                              ? 'Benar! Kamu dapat 1 bintang'
+                              : 'Benar! Lain kali coba sekali jalan ya',
+                          _benar,
+                        ),
+                    ],
+                  ),
                 ),
-              const Spacer(),
-              if (_selesai)
+              ),
+
+              if (_selesai) ...[
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   height: 54,
@@ -137,6 +236,7 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         ),
@@ -320,12 +420,22 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
     );
   }
 
-  Widget _kartuPilihanRow() {
-    return Row(
+  // Kartu pilihan disusun 2 kolom (grid 2x2)
+  Widget _kartuPilihanGrid() {
+    return Column(
       children: [
-        for (int i = 0; i < _pilihan.length; i++) ...[
-          if (i > 0) const SizedBox(width: 13),
-          Expanded(child: _kartuPilihan(i)),
+        for (int baris = 0; baris < _pilihan.length; baris += 2) ...[
+          if (baris > 0) const SizedBox(height: 13),
+          Row(
+            children: [
+              Expanded(child: _kartuPilihan(baris)),
+              const SizedBox(width: 13),
+              if (baris + 1 < _pilihan.length)
+                Expanded(child: _kartuPilihan(baris + 1))
+              else
+                const Expanded(child: SizedBox()),
+            ],
+          ),
         ],
       ],
     );
@@ -333,9 +443,10 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
 
   Widget _kartuPilihan(int i) {
     final terpilihBenar = _selesai && i == _indexBenar;
+    final terpilihSalah = _salahIndex == i;
 
     return AspectRatio(
-      aspectRatio: 1.29, // lebar : tinggi kartu pilihan di desain (89 : 69)
+      aspectRatio: 1.29, // lebar : tinggi kartu pilihan di desain
       child: Material(
         color: _warnaPilihan(i),
         borderRadius: BorderRadius.circular(18),
@@ -344,38 +455,21 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
           onTap: () => _pilih(i),
           child: Stack(
             children: [
-              // Label kecil "awal" di pojok kiri atas
-              Positioned(
-                top: 12,
-                left: 12,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: const Text(
-                    _bentuk,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: _navy,
-                    ),
-                  ),
-                ),
-              ),
-
-              // Huruf
+              // Huruf di tengah kartu
               Center(
-                child: Text(
-                  _pilihan[i],
-                  textDirection: TextDirection.rtl,
-                  style: GoogleFonts.cairo(
-                    fontSize: 56,
-                    height: 1.3,
-                    fontWeight: FontWeight.w800,
-                    color: _navy,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _pilihan[i],
+                      textDirection: TextDirection.rtl,
+                      style: GoogleFonts.amiri(
+                        fontSize: 60,
+                        height: 1.4,
+                        color: _navy,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -383,10 +477,19 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
               // Tanda benar
               if (terpilihBenar)
                 const Positioned(
-                  top: 8,
-                  right: 8,
+                  top: 10,
+                  right: 10,
                   child: Icon(Icons.check_circle_rounded,
                       size: 24, color: Colors.white),
+                ),
+
+              // Tanda salah
+              if (terpilihSalah)
+                const Positioned(
+                  top: 10,
+                  right: 10,
+                  child:
+                      Icon(Icons.cancel_rounded, size: 24, color: Colors.white),
                 ),
             ],
           ),
@@ -400,7 +503,7 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: warna.withOpacity(0.25),
+        color: warna.withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
