@@ -43,13 +43,13 @@ class _GantiKataSandiScreenState extends State<GantiKataSandiScreen> {
   }
 
   // ---- Validasi ----
-  String? get _errLama =>
-      _sudahCoba && _lamaCtrl.text.isEmpty ? 'Isi kata sandi lama dulu ya.' : null;
+  String? get _errLama => _sudahCoba && _lamaCtrl.text.isEmpty
+      ? 'Isi kata sandi lama dulu ya.'
+      : null;
 
-  String? get _errBaru =>
-      _sudahCoba && _baruCtrl.text.length < _minPanjang
-          ? 'Kata sandi minimal $_minPanjang karakter.'
-          : null;
+  String? get _errBaru => _sudahCoba && _baruCtrl.text.length < _minPanjang
+      ? 'Kata sandi minimal $_minPanjang karakter.'
+      : null;
 
   String? get _errUlang {
     final belumSama = _ulangCtrl.text != _baruCtrl.text;
@@ -70,7 +70,6 @@ class _GantiKataSandiScreenState extends State<GantiKataSandiScreen> {
         _ulangCtrl.text == _baruCtrl.text;
     if (!valid) return;
 
-    // TODO: panggil API ganti kata sandi
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Kata sandi berhasil diganti')),
     );

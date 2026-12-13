@@ -1,15 +1,20 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:http/http.dart' as http;
 
+import '../../../services/api_session.dart';
 import 'area_cek_screen.dart';
 import 'area_menulis_data.dart';
 import 'area_menulispainter.dart';
 import 'area_menuliswidget_screen.dart';
 
 class AreaMenulisScreen extends StatefulWidget {
-  /// Nama latin huruf yang langsung terpilih saat layar dibuka,
-  /// urutannya = Huruf 1, Huruf 2, Huruf 3. Contoh: ['ba', 'ta'].
   final List<String> hurufAwal;
 
   const AreaMenulisScreen({super.key, this.hurufAwal = const []});
@@ -27,27 +32,23 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
   static const Color _orange = Color(0xFFFF7A00);
 
   static const int _maks = 3;
-
-  /// Garis penyambung (tatwil), dipakai untuk menggambar bentuk
-  /// awal / tengah / akhir sebuah huruf.
   static const String _tatwil = '\u0640';
 
-  /// Huruf yang TIDAK menyambung ke huruf sesudahnya.
   static const Set<String> _tidakMenyambung = {
     'ا', 'أ', 'إ', 'آ', 'د', 'ذ', 'ر', 'ز', 'و', 'ؤ', 'ء',
   };
 
   final FlutterTts _tts = FlutterTts();
-  final List<HurufMenulis> _dipilih = []; // urutan: Huruf 1, 2, 3
+  final GlobalKey _canvasKey = GlobalKey();
+  final List<HurufMenulis> _dipilih = [];
   final List<List<Offset>> _goresan = [];
   bool _modeContoh = false;
+  bool _sedangCek = false;
 
   String get _kata => _dipilih.map((h) => h.arab).join();
 
-  /// Cek Tulisan menyala begitu ada huruf yang dipilih.
-  bool get _siapCek => _dipilih.isNotEmpty;
+  bool get _siapCek => _dipilih.isNotEmpty && !_sedangCek;
 
-  /// Tulisan latin gabungan: ba -> "ba", ba+ta -> "bat", ba+ta+tsa -> "bat-tsa"
   String get _latinGabung {
     if (_dipilih.isEmpty) return '';
     final l = _dipilih.map((h) => h.latin).toList();
@@ -60,13 +61,12 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
   String _tanpaVokal(String s) =>
       s.endsWith('a') ? s.substring(0, s.length - 1) : s;
 
-  /// Bentuk huruf di kotak Huruf 1/2/3 sesuai posisinya dalam kata:
-  /// - 1 huruf          -> bentuk sendiri
-  /// - huruf pertama    -> bentuk awal   (بـ)
-  /// - huruf di tengah  -> bentuk tengah (ـبـ)
-  /// - huruf terakhir   -> bentuk akhir  (ـب)
-  /// Huruf yang tidak menyambung (alif, dal, dzal, ra, za, waw, hamzah)
-  /// otomatis tidak diberi sambungan ke kiri.
+  /// Menyesuaikan label huruf dengan daftar kelas HIJAIYAH_LABELS di qalamku-ml
+  String _labelUntukBackend(HurufMenulis h) {
+    if (h.arab == 'ه') return 'ha_akhir';
+    return h.latin;
+  }
+
   String _bentukDiSlot(int i) {
     final h = _dipilih[i];
 
@@ -86,7 +86,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
   @override
   void initState() {
     super.initState();
-    // Huruf yang sudah terpilih sejak awal (mis. ba + ta)
     for (final latin in widget.hurufAwal) {
       if (_dipilih.length >= _maks) break;
       for (final h in daftarHurufMenulis) {
@@ -107,7 +106,7 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
   void _ketukChip(HurufMenulis h) {
     final idx = _dipilih.indexOf(h);
     if (idx >= 0) {
-      _lepas(idx); // ketuk huruf yang sudah dipilih = melepasnya
+      _lepas(idx);
       return;
     }
     if (_dipilih.length >= _maks) {
@@ -116,7 +115,7 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     }
     setState(() {
       _dipilih.add(h);
-      _goresan.clear(); // susunan huruf berubah, tulisan diulang
+      _goresan.clear();
     });
   }
 
@@ -149,7 +148,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
       _snack('Pilih huruf dulu ya');
       return;
     }
-    // Ketuk lagi untuk menutup tampilan contoh
     if (_modeContoh) {
       setState(() => _modeContoh = false);
       return;
@@ -166,39 +164,112 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     }
   }
 
+  Future<Uint8List?> _tangkapKanvasPng() async {
+    final boundary = _canvasKey.currentContext?.findRenderObject()
+        as RenderRepaintBoundary?;
+    if (boundary == null) return null;
+
+    final ui.Image image = await boundary.toImage(pixelRatio: 2.0);
+    final ByteData? byteData =
+        await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData?.buffer.asUint8List();
+  }
+
   Future<void> _cek() async {
     if (_goresan.isEmpty) {
       _snack('Tulis hurufnya dulu ya');
       return;
     }
 
-    // TODO: ganti 92 dengan nilai asli dari penilai tulisan (handwriting_scorer).
-    // Untuk mencoba tampilan "Coba Lagi" dan "Ganti Huruf", ubah jadi 72.
-    final hasil = await Navigator.push<HasilCek>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AreaCekScreen(kata: _kata, skor: 92),
-      ),
-    );
+    if (ApiSession.accessToken.isEmpty) {
+      _snack('Sesi login belum ditemukan, silakan login ulang terlebih dahulu');
+      return;
+    }
 
-    if (!mounted) return;
+    setState(() => _sedangCek = true);
 
-    switch (hasil) {
-      case HasilCek.selesai:
-      case HasilCek.gantiHuruf:
-        // Kembali ke halaman pemilihan huruf: semua pilihan dikosongkan
-        setState(() {
-          _dipilih.clear();
-          _goresan.clear();
-          _modeContoh = false;
-        });
-        break;
-      case HasilCek.cobaLagi:
-        // Huruf tetap terpilih, coretan dihapus
-        setState(() => _goresan.clear());
-        break;
-      case null:
-        break; // kembali lewat tombol back, tidak ada yang diubah
+    try {
+      final pngBytes = await _tangkapKanvasPng();
+      if (pngBytes == null) {
+        throw Exception('Gagal mengambil gambar kanvas');
+      }
+
+      final targetLetters = _dipilih.map(_labelUntukBackend).toList();
+      final uri = Uri.parse('${ApiSession.baseUrl}/writing/check');
+
+      final request = http.MultipartRequest('POST', uri)
+        ..headers['Authorization'] = 'Bearer ${ApiSession.accessToken}'
+        ..headers['ngrok-skip-browser-warning'] = 'true'
+        ..fields['targetLetters'] = jsonEncode(targetLetters)
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            pngBytes,
+            filename: 'canvas_${DateTime.now().millisecondsSinceEpoch}.png',
+          ),
+        );
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+
+      if (!mounted) return;
+      setState(() => _sedangCek = false);
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final double rawScore =
+            (data['confidenceScore'] as num?)?.toDouble() ?? 0.0;
+        final int skorBulat = rawScore.round();
+        final int bintang = (data['starsEarned'] as num?)?.toInt() ?? 0;
+        final bool lulus = data['isPassed'] == true;
+        final String feedback = data['feedbackText']?.toString() ?? '';
+        final List<String> terbaca = (data['predictedLetters'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            [];
+
+        final hasil = await Navigator.push<HasilCek>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AreaCekScreen(
+              kata: _kata,
+              skor: skorBulat,
+              pesanBackend: feedback,
+              bintangBackend: bintang,
+              lulusBackend: lulus,
+              terbacaBackend: terbaca,
+            ),
+          ),
+        );
+
+        if (!mounted) return;
+
+        switch (hasil) {
+          case HasilCek.selesai:
+          case HasilCek.gantiHuruf:
+            setState(() {
+              _dipilih.clear();
+              _goresan.clear();
+              _modeContoh = false;
+            });
+            break;
+          case HasilCek.cobaLagi:
+            setState(() => _goresan.clear());
+            break;
+          case null:
+            break;
+        }
+      } else {
+        final dynamic rawMsg = data['message'];
+        final String errMsg =
+            rawMsg is List ? rawMsg.first.toString() : (rawMsg ?? 'Gagal mengecek tulisan');
+        _snack('Error (${response.statusCode}): $errMsg');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sedangCek = false);
+      _snack('Gagal terhubung ke server: $e');
     }
   }
 
@@ -208,12 +279,8 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
         .showSnackBar(SnackBar(content: Text(pesan)));
   }
 
-  // ---------------------------------------------------------------
-  // Tampilan
-  // ---------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
-    // Tinggi kotak menulis mengikuti tinggi layar (dibesarkan: 38%)
     final tinggiKotak =
         (MediaQuery.of(context).size.height * 0.38).clamp(260.0, 420.0);
 
@@ -222,7 +289,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Bagian yang bisa digulir: header, pilihan huruf, kotak menulis
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
@@ -231,17 +297,12 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
                   children: [
                     _header(),
                     const SizedBox(height: 14),
-
-                    // Mode pilih huruf, atau ringkasan saat "Contoh" aktif
                     ...(_modeContoh ? _bagianContoh() : _bagianPilih()),
-
                     SizedBox(height: tinggiKotak, child: _kotakMenulis()),
                   ],
                 ),
               ),
             ),
-
-            // Tombol di bawah, selalu terlihat
             _barBawah(),
           ],
         ),
@@ -255,7 +316,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Ulang & Contoh
           Row(
             children: [
               Expanded(
@@ -278,16 +338,25 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Cek tulisan
           SizedBox(
             width: double.infinity,
             height: 52,
             child: ElevatedButton.icon(
               onPressed: _siapCek ? _cek : null,
-              icon: const Icon(Icons.check_rounded, size: 20),
-              label: const Text(
-                'Cek Tulisan',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              icon: _sedangCek
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.check_rounded, size: 20),
+              label: Text(
+                _sedangCek ? 'Menilai Tulisan...' : 'Cek Tulisan',
+                style:
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _purpleDark,
@@ -335,7 +404,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     );
   }
 
-  // Bagian atas saat memilih huruf: label, tiga slot, pratinjau, pilihan huruf
   List<Widget> _bagianPilih() {
     final penuh = _dipilih.length >= _maks;
 
@@ -364,7 +432,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
       ),
       const SizedBox(height: 10),
 
-      // Tiga slot: Huruf 3, Huruf 2, Huruf 1 (kiri ke kanan)
       Row(
         children: [
           for (int i = _maks - 1; i >= 0; i--) ...[
@@ -375,7 +442,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
       ),
       const SizedBox(height: 8),
 
-      // Pratinjau kata gabungan + tulisan latin, di atas pilihan huruf
       SizedBox(
         height: _dipilih.isEmpty ? 40 : 78,
         child: _dipilih.isEmpty
@@ -417,8 +483,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
       ),
       const SizedBox(height: 6),
 
-      // Pilihan huruf. clipBehavior: Clip.none supaya badge centang di sudut
-      // chip tidak terpotong oleh batas GridView.
       GridView.count(
         crossAxisCount: 4,
         mainAxisSpacing: 8,
@@ -434,7 +498,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     ];
   }
 
-  // Bagian atas saat "Contoh" aktif: huruf terpilih (kecil) + kata
   List<Widget> _bagianContoh() {
     return [
       Row(
@@ -469,8 +532,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     ];
   }
 
-  // Satu slot huruf. Ketuk slot yang terisi untuk melepas hurufnya.
-  // Huruf ditampilkan dalam bentuk awal / tengah / akhir sesuai posisinya.
   Widget _slot(int i) {
     final HurufMenulis? h = i < _dipilih.length ? _dipilih[i] : null;
 
@@ -569,8 +630,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     );
   }
 
-  // Chip pilihan huruf. Sudah dipilih = bingkai ungu + centang.
-  // Kalau slot penuh, chip yang belum dipilih memudar.
   Widget _chip(HurufMenulis h) {
     final dipilih = _dipilih.contains(h);
     final redup = _dipilih.length >= _maks && !dipilih;
@@ -657,7 +716,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     );
   }
 
-  // Kotak menulis: garis bantu, kata panduan, titik contoh, dan coretan anak
   Widget _kotakMenulis() {
     final aktif = _dipilih.isNotEmpty;
 
@@ -671,7 +729,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
         ),
         Positioned.fill(child: CustomPaint(painter: GarisBantu())),
 
-        // Kata panduan atau petunjuk
         Center(
           child: aktif
               ? FittedBox(
@@ -682,8 +739,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
                       _kata,
                       textDirection: TextDirection.rtl,
                       style: TextStyle(
-                        // Besar; kalau kata panjang, FittedBox otomatis
-                        // mengecilkannya supaya tetap muat selebar canvas.
                         fontSize: _modeContoh ? 170 : 150,
                         height: 1.3,
                         color: const Color(0xFFE4DEF3),
@@ -701,7 +756,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
                 ),
         ),
 
-        // Titik bernomor (hanya saat "Contoh" aktif)
         if (aktif && _modeContoh)
           Positioned.fill(
             child: IgnorePointer(
@@ -709,9 +763,7 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
             ),
           ),
 
-        // Coretan. Halaman ini bisa digulir, jadi area menulis "merebut"
-        // sentuhan lebih dulu (EagerGestureRecognizer) supaya menggambar
-        // tidak ikut menggulir halaman.
+        // RepaintBoundary membungkus HANYA goresan pengguna (tanpa huruf bayangan)
         if (aktif)
           Positioned.fill(
             child: RawGestureDetector(
@@ -732,7 +784,10 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
                     _goresan.last.add(e.localPosition);
                   }
                 }),
-                child: CustomPaint(painter: GoresPainter(_goresan)),
+                child: RepaintBoundary(
+                  key: _canvasKey,
+                  child: CustomPaint(painter: GoresPainter(_goresan)),
+                ),
               ),
             ),
           ),
@@ -750,7 +805,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
           ),
         ),
 
-        // Keterangan titik
         if (_modeContoh)
           const Positioned(
             left: 16,

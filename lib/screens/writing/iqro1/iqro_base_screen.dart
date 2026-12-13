@@ -1,6 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../services/api_session.dart';
 import '../iqro2/iqro_router_screen.dart';
 import 'iqro_halaman_screen.dart';
 import 'iqro_kartu_screen.dart';
@@ -30,6 +34,10 @@ class IqroHalamanView extends StatefulWidget {
 }
 
 class _IqroHalamanViewState extends State<IqroHalamanView> {
+  // Samakan baseUrl dengan login_screen.dart
+  // Chrome/Web: http://localhost:3000/api | Emulator: http://10.0.2.2:3000/api | HP Fisik: http://<IP_LAPTOP>:3000/api
+  static const String _baseUrl = 'http://localhost:3000/api';
+
   static const Color _background = Color(0xFFFFF3D6);
   static const Color _navy = Color(0xFF2A1B6B);
   static const Color _purple = Color(0xFF6C3FD6);
@@ -39,9 +47,56 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
 
   final FlutterTts _tts = FlutterTts();
   bool _selesai = false;
+  bool _saving = false;
+  int? _serverPageId;
 
   bool get _adaSebelumnya => widget.halaman > 1;
   bool get _adaBerikutnya => widget.halaman < widget.totalHalaman;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncPageFromServer();
+  }
+
+  Future<String> _getToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('access_token') ?? ApiSession.accessToken;
+  }
+
+  Future<int?> _syncPageFromServer() async {
+    try {
+      final token = await _getToken();
+      if (token.isEmpty) return null;
+
+      final response = await http.get(
+        Uri.parse(
+            '$_baseUrl/reading/jilids/${widget.jilid}/pages/${widget.halaman}'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+          'ngrok-skip-browser-warning': 'true',
+        },
+      );
+
+      if (!mounted) return null;
+
+      if (response.statusCode == 200) {
+        final Map data = jsonDecode(response.body) as Map;
+        final int? pageId = (data['id'] as num?)?.toInt();
+        final bool isCompleted = data['isCompleted'] == true;
+
+        setState(() {
+          _serverPageId = pageId;
+          _selesai = isCompleted;
+        });
+        return pageId;
+      }
+    } catch (e) {
+      debugPrint('ERROR _syncPageFromServer: $e');
+    }
+    return null;
+  }
 
   @override
   void dispose() {
@@ -83,13 +138,73 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
     );
   }
 
-  void _tandaiSelesai() {
-    setState(() => _selesai = !_selesai);
+  Future<void> _tandaiSelesai() async {
+    if (_saving) return;
 
-    // simpan ke ProgressProvider
-    if (_selesai) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Halaman ${widget.halaman} ditandai selesai')),
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+
+    try {
+      final token = await _getToken();
+      if (token.isEmpty) {
+        if (mounted) setState(() => _saving = false);
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Sesi login tidak ditemukan. Silakan login ulang.'),
+          ),
+        );
+        return;
+      }
+
+      final int? pageId = _serverPageId ?? await _syncPageFromServer();
+      if (pageId == null) {
+        if (mounted) setState(() => _saving = false);
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menemukan data halaman di server.'),
+          ),
+        );
+        return;
+      }
+
+      final response = await http.post(
+        Uri.parse('$_baseUrl/reading/pages/$pageId/complete'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+          'ngrok-skip-browser-warning': 'true',
+        },
+      );
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        setState(() {
+          _selesai = true;
+          _saving = false;
+        });
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Halaman ${widget.halaman} ditandai selesai & tersimpan ke akun.',
+            ),
+          ),
+        );
+      } else {
+        setState(() => _saving = false);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Gagal menyimpan progres (${response.statusCode}).',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Error koneksi server: $e')),
       );
     }
   }
@@ -243,7 +358,7 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
       width: double.infinity,
       height: 50,
       child: ElevatedButton(
-        onPressed: _tandaiSelesai,
+        onPressed: _saving ? null : _tandaiSelesai,
         style: ElevatedButton.styleFrom(
           backgroundColor: _selesai ? const Color(0xFF168A3C) : _green,
           foregroundColor: Colors.white,
@@ -253,7 +368,9 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
           ),
         ),
         child: Text(
-          _selesai ? 'Sudah selesai ✓' : 'Tandai selesai',
+          _saving
+              ? 'Menyimpan...'
+              : (_selesai ? 'Sudah selesai ✓' : 'Tandai selesai'),
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
         ),
       ),

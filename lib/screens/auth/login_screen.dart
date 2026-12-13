@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../dashboard/dashboard_screen.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
+import '../../services/api_session.dart';
 
 const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: false);
 
@@ -27,6 +29,25 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   bool _emailError = false;
   bool _passError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCredentials();
+  }
+
+  Future<void> _loadSavedCredentials() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedRemember = prefs.getBool('remember_me') ?? false;
+    final savedEmail = prefs.getString('saved_email') ?? '';
+    if (!mounted) return;
+    if (savedRemember && savedEmail.isNotEmpty) {
+      setState(() {
+        _remember = true;
+        _emailC.text = savedEmail;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -63,22 +84,23 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (useMock) {
-      // <-- 2. TAMBAH BLOK INI
       await Future.delayed(const Duration(milliseconds: 500));
       if (!mounted) return;
+      ApiSession.userName = 'Ferdi Saputra';
       setState(() => _loading = false);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-            builder: (_) => const DashboardScreen(nama: 'Ferdi Saputra')),
+          builder: (_) => const DashboardScreen(nama: 'Ferdi Saputra'),
+        ),
       );
       return;
     }
 
     // CATATAN HOST IP:
-    // 1. Android Emulator    -> 'http://10.0.2.2:3000/api'
-    // 2. HP Fisik (Samsung)  -> 'http://<IP_WIFI_LAPTOP>:3000/api' (Contoh: 'http://192.168.1.15:3000/api')
-    //const String baseUrl = 'https://limeade-shack-seismic.ngrok-free.dev/api';
+    // 1. Chrome / Web         -> 'http://localhost:3000/api'
+    // 2. Android Emulator     -> 'http://10.0.2.2:3000/api'
+    // 3. HP Fisik (Samsung)   -> 'http://<IP_WIFI_LAPTOP>:3000/api'
     const String baseUrl = 'http://localhost:3000/api';
 
     try {
@@ -86,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Uri.parse('$baseUrl/auth/login'),
         headers: {
           'Content-Type': 'application/json',
-          'ngrok-skip-browser-warning': 'true', // <-- Wajib tambahkan baris ini
+          'ngrok-skip-browser-warning': 'true',
         },
         body: jsonEncode({
           'email': email,
@@ -99,11 +121,33 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        setState(() => _loading = false);
+        final Map<String, dynamic> userMap =
+            (data['user'] as Map<String, dynamic>?) ?? {};
+        final String userId = userMap['id']?.toString() ?? '';
+        final String userName = userMap['fullName']?.toString() ?? 'Pengguna';
+        final String userEmail = userMap['email']?.toString() ?? email;
+        final String token =
+            (data['accessToken'] ?? data['access_token'] ?? '').toString();
 
-        // Ambil nama pengguna dan token dari respon backend NestJS
-        final String userName = data['user']?['fullName'] ?? 'Pengguna';
-        // final String token = data['accessToken'] ?? '';
+        // 1. Simpan ke sesi memori global (untuk AreaMenulisScreen, dll.)
+        ApiSession.accessToken = token;
+        ApiSession.userName = userName;
+
+        // 2. Simpan ke penyimpanan lokal agar Profil, Lencana, dan Room tidak dummy
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('access_token', token);
+        await prefs.setString('user_id', userId);
+        await prefs.setString('user_name', userName);
+        await prefs.setString('user_email', userEmail);
+        await prefs.setBool('remember_me', _remember);
+        if (_remember) {
+          await prefs.setString('saved_email', email);
+        } else {
+          await prefs.remove('saved_email');
+        }
+
+        if (!mounted) return;
+        setState(() => _loading = false);
 
         // Pindah ke Dashboard dengan membawa nama pengguna dari database
         Navigator.pushReplacement(
@@ -485,7 +529,15 @@ class _LoginScreenState extends State<LoginScreen> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
-        onPressed: () {},
+        onPressed: () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Login Google segera hadir. Silakan masuk menggunakan email dan kata sandi.',
+              ),
+            ),
+          );
+        },
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

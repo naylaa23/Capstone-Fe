@@ -1,4 +1,41 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../services/api_session.dart';
+
+class _Player {
+  final String nama;
+  final String inisial;
+  final int poin;
+  final Color warna;
+
+  const _Player({
+    required this.nama,
+    required this.inisial,
+    required this.poin,
+    required this.warna,
+  });
+}
+
+class _RankItem {
+  final int rank;
+  final String nama;
+  final String inisial;
+  final int level;
+  final int poin;
+  final Color warna;
+
+  const _RankItem({
+    required this.rank,
+    required this.nama,
+    required this.inisial,
+    required this.level,
+    required this.poin,
+    required this.warna,
+  });
+}
 
 class RoomKuisScreen extends StatefulWidget {
   const RoomKuisScreen({super.key});
@@ -8,113 +45,292 @@ class RoomKuisScreen extends StatefulWidget {
 }
 
 class _RoomKuisScreenState extends State<RoomKuisScreen> {
+  static const String _baseUrl = 'http://localhost:3000/api';
+
   static const Color _bg = Color(0xFFFFF3D6);
   static const Color _purple = Color(0xFF4B2BBF);
   static const Color _purpleMid = Color(0xFF9B7BE8);
   static const Color _purpleLight = Color(0xFFC9BDF2);
   static const Color _textDark = Color(0xFF1F1B3A);
 
-  // Warna medali peringkat 1-3 di tampilan "Semua waktu"
   static const Color _emas = Color(0xFFFFD04D);
   static const Color _perak = Color(0xFFD5D2EA);
   static const Color _perunggu = Color(0xFFF2B48A);
 
+  static const _avatarPalette = [
+    Color(0xFFFFD04D),
+    Color(0xFFF7B3CF),
+    Color(0xFF6EA8FF),
+    Color(0xFF4CD08A),
+    Color(0xFFC9BDF2),
+  ];
+
   bool _mingguIni = true;
+  bool _loading = true;
+  String? _errorMsg;
 
-  //  ganti dengan data dari provider/API
-  final List<_Player> _top3 = const [
-    _Player(nama: 'Fatimah', inisial: 'F', poin: 950, warna: Color(0xFFFFD04D)),
-    _Player(nama: 'Zahra', inisial: 'Z', poin: 820, warna: Color(0xFFF7B3CF)),
-    _Player(nama: 'Umar', inisial: 'U', poin: 760, warna: Color(0xFF6EA8FF)),
-  ];
+  List _top3 = [];
+  List _others = [];
+  _RankItem? _me;
 
-  final List<_RankItem> _others = const [
-    _RankItem(rank: 4, nama: 'Hasan', inisial: 'H', level: 6, poin: 640, warna: Color(0xFFFFD04D)),
-    _RankItem(rank: 5, nama: 'Khadijah', inisial: 'K', level: 5, poin: 580, warna: Color(0xFFF7B3CF)),
-    _RankItem(rank: 6, nama: 'Yusuf', inisial: 'Y', level: 4, poin: 470, warna: Color(0xFF6EA8FF)),
-  ];
+  int _jumlahPemain = 0;
+  List _semuaWaktu = [];
+  _RankItem? _meSemua;
 
-  final _RankItem _me = const _RankItem(
-    rank: 9,
-    nama: 'Aisyah (kamu)',
-    inisial: 'A',
-    level: 3,
-    poin: 310,
-    warna: Color(0xFF4CD08A),
-  );
+  @override
+  void initState() {
+    super.initState();
+    _fetchLeaderboards();
+  }
 
-  // ---------- Data tampilan "Semua waktu" ----------
-  //  ganti dengan data dari provider/API
-  static const int _jumlahPemain = 24;
+  Color _pickAvatarColor(int index, {bool isMe = false}) {
+    if (isMe) return const Color(0xFF4CD08A);
+    return _avatarPalette[index % _avatarPalette.length];
+  }
 
-  final List<_RankItem> _semuaWaktu = const [
-    _RankItem(rank: 1, nama: 'Zahra', inisial: 'Z', level: 10, poin: 2450, warna: Color(0xFFF7B3CF)),
-    _RankItem(rank: 2, nama: 'Fatimah', inisial: 'F', level: 10, poin: 2310, warna: Color(0xFFF7B3CF)),
-    _RankItem(rank: 3, nama: 'Hasan', inisial: 'H', level: 9, poin: 1980, warna: Color(0xFFFFD04D)),
-    _RankItem(rank: 4, nama: 'Umar', inisial: 'U', level: 8, poin: 1720, warna: Color(0xFF6EA8FF)),
-    _RankItem(rank: 5, nama: 'Khadijah', inisial: 'K', level: 8, poin: 1540, warna: Color(0xFFF7B3CF)),
-    _RankItem(rank: 6, nama: 'Yusuf', inisial: 'Y', level: 7, poin: 1260, warna: Color(0xFF6EA8FF)),
-    _RankItem(rank: 7, nama: 'Maryam', inisial: 'M', level: 7, poin: 1120, warna: Color(0xFF4CD08A)),
-    _RankItem(rank: 8, nama: 'Bilal', inisial: 'B', level: 6, poin: 980, warna: Color(0xFFC9BDF2)),
-    _RankItem(rank: 9, nama: 'Zaid', inisial: 'Z', level: 5, poin: 870, warna: Color(0xFFFFD04D)),
-  ];
+  String _getInitial(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '?';
+    return trimmed[0].toUpperCase();
+  }
 
-  final _RankItem _meSemua = const _RankItem(
-    rank: 14,
-    nama: 'Aisyah (kamu)',
-    inisial: 'A',
-    level: 3,
-    poin: 410,
-    warna: Color(0xFF4CD08A),
-  );
+  Future _requestPeriod(
+    String token,
+    String period,
+  ) async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/quiz/leaderboard?period=$period'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        'ngrok-skip-browser-warning': 'true',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map;
+    }
+    throw Exception('Gagal memuat peringkat ($period): ${response.statusCode}');
+  }
+
+  Future<void> _fetchLeaderboards() async {
+    setState(() {
+      _loading = true;
+      _errorMsg = null;
+    });
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('access_token') ?? ApiSession.accessToken;
+
+      final results = await Future.wait([
+        _requestPeriod(token, 'weekly'),
+        _requestPeriod(token, 'all'),
+      ]);
+
+      if (!mounted) return;
+
+      final weeklyJson = results[0];
+      final allJson = results[1];
+
+      final List weeklyList = (weeklyJson['leaderboard'] as List?) ?? [];
+      final Map? weeklyMeMap = weeklyJson['currentUser'] as Map?;
+
+      final List parsedTop3 = [];
+      final List parsedOthers = [];
+
+      for (int i = 0; i < weeklyList.length; i++) {
+        final item = weeklyList[i] as Map;
+        final bool isMe = item['isCurrentUser'] == true;
+        final String rawName = item['fullName']?.toString() ?? 'Pengguna';
+        final String displayName = isMe ? '$rawName (kamu)' : rawName;
+        final int rank = (item['rank'] as num?)?.toInt() ?? (i + 1);
+        final int score = (item['totalScore'] as num?)?.toInt() ?? 0;
+        final int level = (item['currentLevel'] as num?)?.toInt() ?? 1;
+        final Color color = _pickAvatarColor(i, isMe: isMe);
+
+        if (i < 3) {
+          parsedTop3.add(
+            _Player(
+              nama: displayName,
+              inisial: _getInitial(rawName),
+              poin: score,
+              warna: color,
+            ),
+          );
+        } else {
+          parsedOthers.add(
+            _RankItem(
+              rank: rank,
+              nama: displayName,
+              inisial: _getInitial(rawName),
+              level: level,
+              poin: score,
+              warna: color,
+            ),
+          );
+        }
+      }
+
+      _RankItem? parsedWeeklyMe;
+      if (weeklyMeMap != null) {
+        final String rawName = weeklyMeMap['fullName']?.toString() ?? 'Kamu';
+        parsedWeeklyMe = _RankItem(
+          rank: (weeklyMeMap['rank'] as num?)?.toInt() ?? 1,
+          nama: '$rawName (kamu)',
+          inisial: _getInitial(rawName),
+          level: (weeklyMeMap['currentLevel'] as num?)?.toInt() ?? 1,
+          poin: (weeklyMeMap['totalScore'] as num?)?.toInt() ?? 0,
+          warna: const Color(0xFF4CD08A),
+        );
+      }
+
+      final List allList = (allJson['leaderboard'] as List?) ?? [];
+      final Map? allMeMap = allJson['currentUser'] as Map?;
+
+      final List parsedAll = [];
+      for (int i = 0; i < allList.length; i++) {
+        final item = allList[i] as Map;
+        final bool isMe = item['isCurrentUser'] == true;
+        final String rawName = item['fullName']?.toString() ?? 'Pengguna';
+        final String displayName = isMe ? '$rawName (kamu)' : rawName;
+
+        parsedAll.add(
+          _RankItem(
+            rank: (item['rank'] as num?)?.toInt() ?? (i + 1),
+            nama: displayName,
+            inisial: _getInitial(rawName),
+            level: (item['currentLevel'] as num?)?.toInt() ?? 1,
+            poin: (item['totalScore'] as num?)?.toInt() ?? 0,
+            warna: _pickAvatarColor(i, isMe: isMe),
+          ),
+        );
+      }
+
+      _RankItem? parsedAllMe;
+      if (allMeMap != null) {
+        final String rawName = allMeMap['fullName']?.toString() ?? 'Kamu';
+        parsedAllMe = _RankItem(
+          rank: (allMeMap['rank'] as num?)?.toInt() ?? 1,
+          nama: '$rawName (kamu)',
+          inisial: _getInitial(rawName),
+          level: (allMeMap['currentLevel'] as num?)?.toInt() ?? 1,
+          poin: (allMeMap['totalScore'] as num?)?.toInt() ?? 0,
+          warna: const Color(0xFF4CD08A),
+        );
+      }
+
+      setState(() {
+        _top3 = parsedTop3;
+        _others = parsedOthers;
+        _me = parsedWeeklyMe;
+        _semuaWaktu = parsedAll;
+        _meSemua = parsedAllMe;
+        _jumlahPemain =
+            (allJson['totalPlayers'] as num?)?.toInt() ?? parsedAll.length;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMsg = 'Gagal memuat Room Kuis: $e';
+        _loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
       color: _bg,
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Room Kuis',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  color: _purple,
+        child: RefreshIndicator(
+          onRefresh: _fetchLeaderboards,
+          color: _purple,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Room Kuis',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: _purple,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _mingguIni
-                    ? 'Peringkat dari skor Kuis huruf sambung'
-                    : 'Total poin sejak awal · $_jumlahPemain pemain',
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
-              ),
-              const SizedBox(height: 16),
-              _buildToggle(),
-              const SizedBox(height: 20),
-              if (_mingguIni) ...[
-                _buildPodium(),
+                const SizedBox(height: 4),
+                Text(
+                  _mingguIni
+                      ? 'Peringkat dari skor Kuis huruf sambung'
+                      : 'Total poin sejak awal · $_jumlahPemain pemain',
+                  style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                ),
                 const SizedBox(height: 16),
-                _buildList(),
-                const SizedBox(height: 14),
-                _buildMyRank(),
-              ] else ...[
-                _buildListSemua(),
-                const SizedBox(height: 14),
-                _buildMyRankSemua(),
+                _buildToggle(),
+                const SizedBox(height: 20),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 60),
+                    child: Center(
+                      child: CircularProgressIndicator(color: _purple),
+                    ),
+                  )
+                else if (_errorMsg != null)
+                  _buildErrorState()
+                else if (_mingguIni) ...[
+                  _buildPodium(),
+                  if (_others.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _buildList(),
+                  ],
+                  if (_me != null) ...[
+                    const SizedBox(height: 14),
+                    _buildMyRank(),
+                  ],
+                ] else ...[
+                  _buildListSemua(),
+                  if (_meSemua != null) ...[
+                    const SizedBox(height: 14),
+                    _buildMyRankSemua(),
+                  ],
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  // ---------- Toggle Minggu ini / Semua waktu ----------
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
+        child: Column(
+          children: [
+            Text(
+              _errorMsg!,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: _fetchLeaderboards,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _purple,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Coba Lagi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildToggle() {
     return Container(
       padding: const EdgeInsets.all(4),
@@ -124,8 +340,16 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
       ),
       child: Row(
         children: [
-          _toggleItem('Minggu ini', _mingguIni, () => setState(() => _mingguIni = true)),
-          _toggleItem('Semua waktu', !_mingguIni, () => setState(() => _mingguIni = false)),
+          _toggleItem(
+            'Minggu ini',
+            _mingguIni,
+            () => setState(() => _mingguIni = true),
+          ),
+          _toggleItem(
+            'Semua waktu',
+            !_mingguIni,
+            () => setState(() => _mingguIni = false),
+          ),
         ],
       ),
     );
@@ -156,26 +380,56 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
     );
   }
 
-  // ---------- Podium ----------
   Widget _buildPodium() {
-    final first = _top3[0];
-    final second = _top3[1];
-    final third = _top3[2];
+    if (_top3.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          'Belum ada peserta kuis minggu ini.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+        ),
+      );
+    }
+
+    final _Player first = _top3[0] as _Player;
+    final _Player? second = _top3.length > 1 ? (_top3[1] as _Player) : null;
+    final _Player? third = _top3.length > 2 ? (_top3[2] as _Player) : null;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Expanded(child: _podiumColumn(second, 2, 56, _purpleLight)),
+        Expanded(
+          child: second != null
+              ? _podiumColumn(second, 2, 56, _purpleLight)
+              : const SizedBox.shrink(),
+        ),
         const SizedBox(width: 8),
-        Expanded(child: _podiumColumn(first, 1, 84, _purpleMid, crown: true)),
+        Expanded(
+          child: _podiumColumn(first, 1, 84, _purpleMid, crown: true),
+        ),
         const SizedBox(width: 8),
-        Expanded(child: _podiumColumn(third, 3, 40, _purpleLight)),
+        Expanded(
+          child: third != null
+              ? _podiumColumn(third, 3, 40, _purpleLight)
+              : const SizedBox.shrink(),
+        ),
       ],
     );
   }
 
-  Widget _podiumColumn(_Player p, int rank, double height, Color color,
-      {bool crown = false}) {
+  Widget _podiumColumn(
+    _Player p,
+    int rank,
+    double height,
+    Color color, {
+    bool crown = false,
+  }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -184,6 +438,8 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
         const SizedBox(height: 6),
         Text(
           p.nama,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
@@ -216,7 +472,6 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
     );
   }
 
-  // ---------- List peringkat 4+ ----------
   Widget _buildList() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -225,7 +480,7 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
-        children: _others.map((e) => _rankRow(e)).toList(),
+        children: _others.map((e) => _rankRow(e as _RankItem)).toList(),
       ),
     );
   }
@@ -255,6 +510,8 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
               children: [
                 Text(
                   item.nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -282,8 +539,8 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
     );
   }
 
-  // ---------- Peringkat kamu ----------
   Widget _buildMyRank() {
+    if (_me == null) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
@@ -291,16 +548,27 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _purple, width: 1.5),
       ),
-      child: _rankRow(_me),
+      child: _rankRow(_me!),
     );
   }
 
-  // =====================================================================
-  //  TAMPILAN "SEMUA WAKTU"
-  // =====================================================================
-
-  // Daftar peringkat 1..N (peringkat 1-3 pakai lencana medali)
   Widget _buildListSemua() {
+    if (_semuaWaktu.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFAEE),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          'Belum ada data skor kuis.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
@@ -308,7 +576,8 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
-        children: _semuaWaktu.map((e) => _rankRowSemua(e)).toList(),
+        children:
+            _semuaWaktu.map((e) => _rankRowSemua(e as _RankItem)).toList(),
       ),
     );
   }
@@ -328,6 +597,8 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
               children: [
                 Text(
                   item.nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -355,7 +626,6 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
     );
   }
 
-  // Peringkat 1-3: lencana medali (emas/perak/perunggu). Lainnya: angka biasa.
   Widget _penandaRank(int rank) {
     final Color? medali = switch (rank) {
       1 => _emas,
@@ -394,8 +664,8 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
     );
   }
 
-  // Peringkat kamu di tampilan "Semua waktu"
   Widget _buildMyRankSemua() {
+    if (_meSemua == null) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
@@ -403,11 +673,10 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _purple, width: 1.5),
       ),
-      child: _rankRowSemua(_meSemua),
+      child: _rankRowSemua(_meSemua!),
     );
   }
 
-  // 2450 -> "2.450" (pemisah ribuan gaya Indonesia)
   String _formatPoin(int n) {
     final s = n.toString();
     final buf = StringBuffer();
@@ -418,7 +687,6 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
     return buf.toString();
   }
 
-  // ---------- Avatar ----------
   Widget _avatar(String inisial, Color color, {double size = 40}) {
     return Container(
       width: size,
@@ -435,35 +703,4 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
       ),
     );
   }
-}
-
-// ---------- Model sederhana (pindahkan ke lib/models kalau perlu) ----------
-class _Player {
-  final String nama;
-  final String inisial;
-  final int poin;
-  final Color warna;
-  const _Player({
-    required this.nama,
-    required this.inisial,
-    required this.poin,
-    required this.warna,
-  });
-}
-
-class _RankItem {
-  final int rank;
-  final String nama;
-  final String inisial;
-  final int level;
-  final int poin;
-  final Color warna;
-  const _RankItem({
-    required this.rank,
-    required this.nama,
-    required this.inisial,
-    required this.level,
-    required this.poin,
-    required this.warna,
-  });
 }

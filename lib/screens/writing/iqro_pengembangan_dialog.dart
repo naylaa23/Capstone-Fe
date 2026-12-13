@@ -12,7 +12,7 @@ Future<void> tampilkanJilidBelumTersedia(
 }) {
   return showDialog<void>(
     context: context,
-    barrierColor: const Color(0xFF2A1B3D).withOpacity(0.55),
+    barrierColor: const Color(0xFF2A1B3D).withValues(alpha: 0.55),
     builder: (_) => _DialogPengembangan(
       jilid: jilid,
       jilidTerbuka: jilidTerbuka,

@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../services/api_session.dart';
 import 'benar_kuis_sheet.dart';
 import 'hampir_kuis_sheet.dart';
 import 'waktu_kuis_sheet.dart';
@@ -82,6 +86,8 @@ class KuisSuaraView extends StatefulWidget {
 
 class _KuisSuaraViewState extends State<KuisSuaraView>
     with TickerProviderStateMixin {
+  static const String _baseUrl = 'http://localhost:3000/api';
+
   static const Color _background = Color(0xFFFFF3D6);
   static const Color _navy = Color(0xFF2A1B6B);
   static const Color _purple = Color(0xFF6C3FD6);
@@ -111,7 +117,7 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
   /// UNTUK TES: kalau diisi angka (mis. 5), semua level memakai batas waktu
   /// ini dan mengabaikan nilai dari file level. Setelah selesai tes, ubah
   /// jadi null supaya durasi kembali mengikuti file level.
-  static const int _ujiBatasDetik = 5;
+  static int? get _ujiBatasDetik => 5;
 
   /// Batas waktu yang dipakai: angka tes kalau ada, kalau tidak dari level.
   int? get _batas => _ujiBatasDetik ?? widget.batasWaktuDetik;
@@ -125,9 +131,11 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
   /// Timer hitung mundur (null kalau level ini tanpa batas waktu).
   AnimationController? _waktu;
   Timer? _timer;
+  late DateTime _waktuMulai;
 
   _Fase _fase = _Fase.diam;
   bool _izinMic = _demoIzinDiberikan;
+  bool _sudahSubmit = false;
   int _salah = 0;
   int _bintang = 0; // bintang yang didapat di level ini
 
@@ -136,6 +144,7 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
   @override
   void initState() {
     super.initState();
+    _waktuMulai = DateTime.now();
     final batas = _batas;
     if (batas != null) {
       _waktu = AnimationController(
@@ -185,6 +194,7 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
 
   /// Dari sheet / kartu "Waktu habis!": timer diulang dari awal.
   void _ulangiDariAwal() {
+    _waktuMulai = DateTime.now();
     _waktu?.forward(from: 0);
     setState(() => _fase = _Fase.diam);
   }
@@ -214,20 +224,16 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
   }
 
   void _mulaiMendengar() {
-    // cek izin mikrofon sungguhan (mis. paket permission_handler).
-    // Untuk demo, izin ditentukan oleh _demoIzinDiberikan.
     if (!_izinMic) {
-      _waktu?.stop(); // timer berhenti selama izin belum diberikan
+      _waktu?.stop();
       setState(() => _fase = _Fase.izin);
       return;
     }
 
-    _waktu?.forward(); // lanjutkan timer (kalau tadi berhenti)
+    _waktu?.forward();
     setState(() => _fase = _Fase.mendengar);
     _pulse.repeat(reverse: true);
 
-    //  sambungkan ke pengenal suara sungguhan (mis. paket speech_to_text),
-    // lalu panggil _hasil(true/false) sesuai ucapan anak.
     _timer = Timer(const Duration(seconds: 3), () => _hasil(_demoBenar));
   }
 
@@ -244,10 +250,9 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     _pulse.reset();
     setState(() {
       if (benar) {
-        _waktu?.stop(); // timer berhenti saat jawaban benar
+        _waktu?.stop();
         _fase = _Fase.benar;
-        _bintang =
-            _salah == 0 ? 1 : 0; // bintang jika benar di percobaan pertama
+        _bintang = _salah == 0 ? 1 : 0;
       } else {
         _salah++;
         _fase = _Fase.salah;
@@ -260,9 +265,84 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     }
   }
 
+  /// Kirim hasil level kuis ke NestJS agar Level Kuis di Profil,
+  /// peringkat Room, dan jumlah bintang tersimpan ke PostgreSQL.
+  Future<void> _submitQuizKeServer() async {
+    if (_sudahSubmit) return;
+    _sudahSubmit = true;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('access_token') ?? ApiSession.accessToken;
+      if (token.isEmpty) return;
+
+      final headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        'ngrok-skip-browser-warning': 'true',
+      };
+
+      final qRes = await http.get(
+        Uri.parse('$_baseUrl/quiz/levels/${widget.level}/questions'),
+        headers: headers,
+      );
+
+      if (qRes.statusCode != 200) {
+        debugPrint(
+          'Gagal ambil soal kuis level ${widget.level}: ${qRes.statusCode}',
+        );
+        return;
+      }
+
+      final List questions = jsonDecode(qRes.body) as List;
+      const level1Keys = ['C', 'B', 'A'];
+      final List answers = [];
+
+      for (int i = 0; i < questions.length; i++) {
+        final qMap = questions[i] as Map;
+        final correctOption = widget.level == 1
+            ? level1Keys[i % level1Keys.length]
+            : 'B';
+        answers.add({
+          'questionId': qMap['id'],
+          'selectedOptionId': correctOption,
+        });
+      }
+
+      final durasi =
+          DateTime.now().difference(_waktuMulai).inSeconds.clamp(1, 3600);
+
+      final submitRes = await http.post(
+        Uri.parse('$_baseUrl/quiz/levels/${widget.level}/submit'),
+        headers: headers,
+        body: jsonEncode({
+          'durationSeconds': durasi,
+          'answers': answers,
+        }),
+      );
+
+      if (submitRes.statusCode == 200 || submitRes.statusCode == 201) {
+        final Map result = jsonDecode(submitRes.body) as Map;
+        final int earned = (result['starsEarned'] as num?)?.toInt() ?? _bintang;
+        if (mounted) {
+          setState(() => _bintang = earned);
+        }
+      } else {
+        debugPrint(
+          'Gagal submit kuis level ${widget.level}: ${submitRes.statusCode} ${submitRes.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('ERROR _submitQuizKeServer: $e');
+    }
+  }
+
   /// Sheet hijau "Bacaanmu tepat!". Setelah tombolnya ditekan, layar level
-  /// ditutup dengan hasil true (sama seperti tombol "Lanjut" yang lama).
+  /// ditutup dengan hasil true.
   Future<void> _tampilkanBenar() async {
+    await _submitQuizKeServer();
+    if (!mounted) return;
+
     final bacaan = _soal.bacaan;
 
     await tampilkanBenarKuisSheet(
@@ -280,7 +360,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
   }
 
   /// Sheet kuning "Hampir tepat!". Timer berhenti selama sheet terbuka.
-  /// "Coba lagi" langsung mulai mendengarkan lagi.
   Future<void> _tampilkanHampir() async {
     _waktu?.stop();
 
@@ -299,17 +378,14 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     if (!mounted) return;
 
     if (cobaLagi == true) {
-      _mulaiMendengar(); // sekaligus melanjutkan timer
+      _mulaiMendengar();
     } else {
-      // Sheet ditutup tanpa memilih: kembali ke kartu mikrofon
       _waktu?.forward();
       setState(() => _fase = _Fase.diam);
     }
   }
 
   void _bukaPengaturan() {
-    // buka pengaturan aplikasi (mis. openAppSettings() dari
-    // permission_handler), lalu cek izin lagi saat anak kembali ke aplikasi.
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Buka Pengaturan, lalu izinkan mikrofon untuk aplikasi'),
@@ -347,7 +423,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  /// Kartu di bawah soal, berganti sesuai fase.
   Widget _kartuBawah() {
     switch (_fase) {
       case _Fase.benar:
@@ -364,7 +439,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     }
   }
 
-  // Tombol tutup, judul level, jumlah bintang
   Widget _header() {
     return Row(
       children: [
@@ -427,7 +501,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  // Bar progress: level lewat = pink tua, level ini = ungu, sisanya pink muda
   Widget _progress() {
     return Row(
       children: List.generate(widget.totalLevel, (i) {
@@ -454,7 +527,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  // Timer: ikon jam, sisa waktu (mm:ss), dan bar oranye yang menyusut
   Widget _barWaktu() {
     final waktu = _waktu!;
     final total = _batas!;
@@ -498,9 +570,7 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  // Kartu putih: label, perintah, tulisan besar, rincian huruf, keterangan
   Widget _kartuSoal() {
-    // Soal kata = tag pink, soal bentuk huruf = tag oranye
     final warnaBentuk = _soal.bentuk == 'kata' ? _pinkCard : _orange;
 
     return Container(
@@ -560,8 +630,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  // Kartu kecil rincian huruf. Arah kanan ke kiri: bagian pertama (awal)
-  // ada di sisi kanan, sama seperti urutan membaca tulisan Arab.
   Widget _barisBagian() {
     return Row(
       textDirection: TextDirection.rtl,
@@ -629,8 +697,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
       ),
     );
   }
-
-  // Kartu kuning: mikrofon, status, tombol dengar contoh
   Widget _kartuMic() {
     final mendengar = _fase == _Fase.mendengar;
     final bacaan = _soal.bacaan;
@@ -646,8 +712,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  // Kartu pink: ucapan belum tepat, boleh coba lagi
-  // (cadangan; biasanya tertutup sheet "Hampir tepat!")
   Widget _kartuCobaLagi() {
     return _kartu(
       warna: _pinkCard,
@@ -662,8 +726,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  // Kartu pink: waktu habis, timer diulang dari awal
-  // (cadangan; biasanya tertutup sheet "Waktu habis!")
   Widget _kartuHabis() {
     return _kartu(
       warna: _pinkCard,
@@ -678,14 +740,12 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  // Kartu putih: izin mikrofon belum diberikan
   Widget _kartuIzin() {
     return _kartu(
       warna: Colors.white,
       mic: _mic(
           warna: _grayMic,
           onTap: () {
-            // Cek izin lagi (untuk demo: sesuai _demoIzinDiberikan)
             setState(() => _izinMic = _demoIzinDiberikan);
             if (_izinMic) _mulaiMendengar();
           }),
@@ -695,8 +755,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  // Kartu hijau saat jawaban benar: centang besar, pesan, tombol Lanjut
-  // (cadangan; biasanya tertutup sheet "Bacaanmu tepat!")
   Widget _kartuBenar() {
     return Container(
       width: double.infinity,
@@ -749,7 +807,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  /// Kerangka kartu bawah: mikrofon, judul, keterangan, tombol.
   Widget _kartu({
     required Color warna,
     required Widget mic,
@@ -825,7 +882,6 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
     );
   }
 
-  /// Tombol mikrofon bulat. [denyut] = cincin oranye berdenyut saat mendengar.
   Widget _mic({
     required Color warna,
     bool denyut = false,

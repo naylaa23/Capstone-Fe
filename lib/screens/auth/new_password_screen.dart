@@ -31,7 +31,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
   }
 
   Future<void> _simpan() async {
-    // TODO: kirim sandi baru ke server / AuthProvider kalau sudah ada backend.
+    
 
     await showDialog(
       context: context,

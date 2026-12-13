@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../services/api_session.dart';
 import 'kuis_intro_screen.dart';
 import 'kuis_selesai_dialog.dart';
 
@@ -12,6 +15,8 @@ class QuizLevelsScreen extends StatefulWidget {
 }
 
 class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
+  static const String _baseUrl = 'http://localhost:3000/api';
+
   static const Color _background = Color(0xFFFFF3D6);
   static const Color _navy = Color(0xFF2A1B6B);
   static const Color _purple = Color(0xFF6C3FD6);
@@ -20,20 +25,12 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
   static const Color _green = Color(0xFF4CD787);
   static const Color _pink = Color(0xFFFF8DB8);
 
-  // Data contoh (ganti dari ProgressProvider nanti)
   static const int _jumlahLevel = 10;
   static const String _kunciProgress = 'kuis_level_terbuka';
-
-  /// Bintang yang didapat tiap level yang selesai (sementara tetap).
   static const int _bintangPerLevel = 1;
-
-  /// Jumlah ikon bintang di dialog "Kuis selesai!".
   static const int _maksBintangDialog = 5;
 
-  // Total bintang anak (data contoh, nanti dari ProgressProvider).
-  int _jumlahBintang = 12;
-
-  // Level tertinggi yang sudah terbuka (1..N). Dimuat dari penyimpanan.
+  int _jumlahBintang = 0;
   int _levelTerbuka = 1;
 
   static const List<_QuizGroup> _groups = [
@@ -72,8 +69,57 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
   Future<void> _muatProgress() async {
     final prefs = await SharedPreferences.getInstance();
     final tersimpan = prefs.getInt(_kunciProgress) ?? 1;
-    if (!mounted) return;
-    setState(() => _levelTerbuka = tersimpan.clamp(1, _jumlahLevel));
+    if (mounted) {
+      setState(() => _levelTerbuka = tersimpan.clamp(1, _jumlahLevel));
+    }
+
+    try {
+      final token = prefs.getString('access_token') ?? ApiSession.accessToken;
+      if (token.isEmpty) return;
+
+      final headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        'ngrok-skip-browser-warning': 'true',
+      };
+
+      final responses = await Future.wait([
+        http.get(Uri.parse('$_baseUrl/quiz/levels'), headers: headers),
+        http.get(Uri.parse('$_baseUrl/users/me'), headers: headers),
+      ]);
+
+      if (!mounted) return;
+
+      int unlockedLevel = _levelTerbuka;
+      if (responses[0].statusCode == 200) {
+        final List levels = jsonDecode(responses[0].body) as List;
+        int maxUnlocked = 1;
+        for (final item in levels) {
+          final map = item as Map;
+          if (map['isUnlocked'] == true) {
+            final lvl = (map['level'] as num?)?.toInt() ?? 1;
+            if (lvl > maxUnlocked) maxUnlocked = lvl;
+          }
+        }
+        unlockedLevel = maxUnlocked.clamp(1, _jumlahLevel);
+        await prefs.setInt(_kunciProgress, unlockedLevel);
+      }
+
+      int totalStars = _jumlahBintang;
+      if (responses[1].statusCode == 200) {
+        final Map profile = jsonDecode(responses[1].body) as Map;
+        final Map stats = (profile['stats'] as Map?) ?? {};
+        totalStars = (stats['stars'] as num?)?.toInt() ?? totalStars;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _levelTerbuka = unlockedLevel;
+        _jumlahBintang = totalStars;
+      });
+    } catch (e) {
+      debugPrint('ERROR _muatProgress kuis: $e');
+    }
   }
 
   Future<void> _simpanProgress(int level) async {
@@ -89,46 +135,34 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
       return;
     }
 
-    // Tunggu hasil dari layar kuis (true = level selesai)
     final selesai = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => KuisIntroScreen(level: level)),
     );
 
-    // Untuk pengecekan: lihat nilainya di tab Debug Console.
-    // true = sinyal selesai sampai; null/false = tidak sampai.
     debugPrint('KUIS: level $level kembali dengan hasil = $selesai');
 
-    // Kalau yang baru selesai adalah level tertinggi, buka level berikutnya
-    if (selesai == true &&
-        mounted &&
-        level == _levelTerbuka &&
-        level < _jumlahLevel) {
-      final berikutnya = level + 1;
-      setState(() => _levelTerbuka = berikutnya);
-      await _simpanProgress(berikutnya);
-    }
+    if (selesai == true && mounted) {
+      if (level == _levelTerbuka && level < _jumlahLevel) {
+        final berikutnya = level + 1;
+        setState(() => _levelTerbuka = berikutnya);
+        await _simpanProgress(berikutnya);
+      }
 
-    // Level terakhir selesai: tampilkan dialog "Kuis selesai!"
-    if (selesai == true && mounted && level == _jumlahLevel) {
-      await _tampilkanKuisSelesai();
+      await _muatProgress();
+
+      if (mounted && level == _jumlahLevel) {
+        await _tampilkanKuisSelesai();
+      }
     }
   }
 
-  /// Dialog "Kuis selesai!" setelah level terakhir.
-  ///
-  /// CATATAN: level belum melaporkan hasilnya satu per satu, jadi angka di
-  /// sini dihitung sederhana: level hanya selesai kalau dijawab benar, maka
-  /// semua level dihitung benar. Kalau nanti tiap level melaporkan hasilnya,
-  /// ganti [benar] dengan jumlah yang sebenarnya.
   Future<void> _tampilkanKuisSelesai() async {
     const benar = _jumlahLevel;
     const bintangBaru = benar * _bintangPerLevel;
     final bintangTerisi =
         (benar / _jumlahLevel * _maksBintangDialog).round();
-    final total = _jumlahBintang + bintangBaru;
-
-    setState(() => _jumlahBintang = total);
+    final total = _jumlahBintang;
 
     final aksi = await tampilkanKuisSelesaiDialog(
       context,
@@ -142,9 +176,8 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
     if (!mounted) return;
 
     if (aksi == KuisSelesaiAksi.mainLagi) {
-      await _onLevelTap(1); // mulai lagi dari level 1
+      await _onLevelTap(1);
     }
-    // KuisSelesaiAksi.kembaliKePeta / null: tetap di peta ini.
   }
 
   @override
@@ -157,7 +190,6 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header: kembali, judul, bintang
               Row(
                 children: [
                   Material(
@@ -223,7 +255,6 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Kelompok level
               for (final g in _groups) ...[
                 _GroupSection(
                   group: g,
@@ -272,7 +303,6 @@ class _GroupSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Label kelompok (Bentuk awal, Bentuk tengah, dst.)
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
@@ -289,7 +319,6 @@ class _GroupSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        // Keterangan di atas kartu level
         Text(
           group.caption,
           style: const TextStyle(
@@ -300,7 +329,6 @@ class _GroupSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        // Kartu level
         Row(
           children: [
             for (int i = 0; i < group.levels.length; i++) ...[
@@ -339,7 +367,6 @@ class _LevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Terbuka: warna kelompok, teks putih. Terkunci: putih, teks navy.
     final bg = terbuka ? color : Colors.white;
     final textColor = terbuka ? Colors.white : _navy;
 

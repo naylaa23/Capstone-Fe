@@ -4,7 +4,6 @@ import '../writing/iqro_jilid_screen.dart';
 import '../writing/menulis/area_menulis_screen.dart';
 import '../room/room_kuis_screen.dart';
 import '../profile/profil_screen.dart';
-import '../profile/informasi_akun_screen.dart';
 
 /// Layar utama dengan bar navigasi bawah: Beranda, Room, Profil.
 class DashboardScreen extends StatefulWidget {
@@ -19,6 +18,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   static const Color _background = Color(0xFFFFF3D6);
 
+  final GlobalKey _profilKey = GlobalKey();
   int _tab = 0; // 0 = Beranda, 1 = Room, 2 = Profil
 
   @override
@@ -31,12 +31,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           _BerandaTab(nama: widget.nama),
           const RoomKuisScreen(),
-          const ProfilScreen(),
+          ProfilScreen(key: _profilKey),
         ],
       ),
       bottomNavigationBar: _BarNavigasi(
         indeks: _tab,
-        onPilih: (i) => setState(() => _tab = i),
+        onPilih: (i) {
+          setState(() => _tab = i);
+          if (i == 2) {
+            (_profilKey.currentState as ProfilScreenState?)?.refresh();
+          }
+        },
       ),
     );
   }
@@ -125,44 +130,6 @@ class _BarNavigasi extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------
-// Tab sementara (tidak dipakai lagi, boleh dihapus)
-// ---------------------------------------------------------------
-class _TabKosong extends StatelessWidget {
-  final String judul;
-  final String keterangan;
-
-  const _TabKosong({required this.judul, required this.keterangan});
-
-  static const Color _navy = Color(0xFF2A1B6B);
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              judul,
-              style: const TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.w800,
-                color: _navy,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              keterangan,
-              style: const TextStyle(fontSize: 14, color: _navy),
             ),
           ],
         ),

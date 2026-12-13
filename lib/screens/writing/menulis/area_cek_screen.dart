@@ -3,23 +3,27 @@ import 'package:flutter/material.dart';
 /// Pilihan yang dikirim balik ke Area Menulis.
 enum HasilCek { selesai, cobaLagi, gantiHuruf }
 
-/// Layar hasil setelah anak menulis. Menutup layar dengan
-/// Navigator.pop(context, HasilCek.xxx) sesuai tombol yang ditekan.
+/// Layar hasil setelah anak menulis.
 class AreaCekScreen extends StatelessWidget {
-  /// Kata yang ditulis anak (huruf Arab).
   final String kata;
-
-  /// Nilai kerapian 0..100.
   final int skor;
-
-  /// Nomor huruf (1, 2, 3) yang paling perlu dirapikan. Boleh kosong.
   final int? hurufTerlemah;
+
+  // Data asli dari backend / ML service
+  final String? pesanBackend;
+  final int? bintangBackend;
+  final bool? lulusBackend;
+  final List<String>? terbacaBackend;
 
   const AreaCekScreen({
     super.key,
     required this.kata,
     required this.skor,
     this.hurufTerlemah,
+    this.pesanBackend,
+    this.bintangBackend,
+    this.lulusBackend,
+    this.terbacaBackend,
   });
 
   static const Color _background = Color(0xFFFFF3D6);
@@ -35,14 +39,16 @@ class AreaCekScreen extends StatelessWidget {
 
   int get _nilai => skor.clamp(0, 100);
 
-  // Tiga tingkat hasil
-  bool get _rapi => _nilai >= 80;
-  bool get _hampir => _nilai >= 60 && _nilai < 80;
+  bool get _rapi => lulusBackend ?? (_nilai >= 80);
+  bool get _hampir =>
+      !_rapi &&
+      _nilai >= 55 &&
+      (bintangBackend == null || bintangBackend! >= 1);
 
   Color get _warnaHasil => _rapi ? _hijau : _orange;
 
-  // Jumlah bintang dari nilai
   int get _jumlahBintang {
+    if (bintangBackend != null) return bintangBackend!.clamp(0, 3);
     if (_nilai >= 90) return 3;
     if (_nilai >= 70) return 2;
     if (_nilai >= 50) return 1;
@@ -56,6 +62,9 @@ class AreaCekScreen extends StatelessWidget {
   }
 
   String get _pesan {
+    if (pesanBackend != null && pesanBackend!.trim().isNotEmpty) {
+      return pesanBackend!;
+    }
     if (_rapi) return 'Hebat! Urutan dan bentuk hurufnya sudah tepat.';
     if (_hampir) {
       final bagian = hurufTerlemah != null
@@ -66,7 +75,6 @@ class AreaCekScreen extends StatelessWidget {
     return 'Jangan menyerah, ikuti garis panduan pelan-pelan.';
   }
 
-  // Isi lingkaran: centang, tanda "~", atau ikon ulang
   Widget _isiLingkaran() {
     if (_rapi) {
       return const Icon(Icons.check_rounded, size: 46, color: Colors.white);
@@ -97,8 +105,6 @@ class AreaCekScreen extends StatelessWidget {
             children: [
               _header(context),
               const SizedBox(height: 20),
-
-              // Kartu hasil
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
                 decoration: BoxDecoration(
@@ -116,8 +122,6 @@ class AreaCekScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-
-                    // Kata yang ditulis
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
@@ -132,8 +136,6 @@ class AreaCekScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 14),
-
-                    // Lingkaran hasil
                     Container(
                       width: 76,
                       height: 76,
@@ -145,7 +147,6 @@ class AreaCekScreen extends StatelessWidget {
                       child: _isiLingkaran(),
                     ),
                     const SizedBox(height: 16),
-
                     Text(
                       _judul,
                       textAlign: TextAlign.center,
@@ -165,14 +166,32 @@ class AreaCekScreen extends StatelessWidget {
                         color: _navy,
                       ),
                     ),
+                    if (terbacaBackend != null &&
+                        terbacaBackend!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFEAFB),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Deteksi AI: ${terbacaBackend!.join(" - ")}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: _purple,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 18),
-
-                    // Kerapian + persen
                     Row(
                       children: [
                         const Expanded(
                           child: Text(
-                            'Kerapian',
+                            'Akurasi & Kerapian',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -201,8 +220,6 @@ class AreaCekScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
-
-                    // Bintang
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -214,9 +231,8 @@ class AreaCekScreen extends StatelessWidget {
                                   ? Icons.star_rounded
                                   : Icons.star_outline_rounded,
                               size: 32,
-                              color: i < _jumlahBintang
-                                  ? _bintang
-                                  : _bintangMati,
+                              color:
+                                  i < _jumlahBintang ? _bintang : _bintangMati,
                             ),
                           ),
                       ],
@@ -225,8 +241,6 @@ class AreaCekScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 22),
-
-              // Tombol: rapi = Selesai; selain itu = Coba Lagi + Ganti Huruf
               if (_rapi)
                 _tombolIsi(
                   'Selesai',
@@ -250,7 +264,6 @@ class AreaCekScreen extends StatelessWidget {
     );
   }
 
-  // Tombol ungu penuh
   Widget _tombolIsi(String teks, VoidCallback onTap) {
     return SizedBox(
       height: 54,
@@ -272,7 +285,6 @@ class AreaCekScreen extends StatelessWidget {
     );
   }
 
-  // Tombol putih dengan garis ungu
   Widget _tombolGaris(String teks, VoidCallback onTap) {
     return SizedBox(
       height: 54,

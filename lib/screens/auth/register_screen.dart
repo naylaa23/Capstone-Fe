@@ -84,8 +84,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    // TODO: panggil AuthProvider untuk mendaftar kalau sudah ada backend.
-
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -281,8 +279,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   alignment: Alignment.center,
-                  child: const Text('Masuk',
-                      style: TextStyle(color: Colors.grey)),
+                  child:
+                      const Text('Masuk', style: TextStyle(color: Colors.grey)),
                 ),
               ),
             ),
@@ -305,8 +303,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       );
 
-  Widget _label(String t) => Text(t,
-      style: const TextStyle(fontSize: 13, color: Color(0xFF374151)));
+  Widget _label(String t) =>
+      Text(t, style: const TextStyle(fontSize: 13, color: Color(0xFF374151)));
 
   Widget _errorText(String msg) {
     return Padding(
@@ -414,8 +412,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: Color(0xFFE5E7EB)),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
         onPressed: () {},
         child: Row(

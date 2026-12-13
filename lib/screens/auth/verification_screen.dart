@@ -54,7 +54,6 @@ class _VerificationScreenState extends State<VerificationScreen> {
   }
 
   Future<void> _verify() async {
-    // TODO: cek kode ke AuthProvider / server kalau sudah ada backend.
     if (_code != _kodeBenar) {
       setState(() => _error = true);
       return;

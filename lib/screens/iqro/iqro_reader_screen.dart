@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/iqro_data.dart';
 import '../../providers/progress_provider.dart';
+import '../../services/api_session.dart';
 import '../../services/tts_service.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/arabic_text.dart';
@@ -25,8 +29,15 @@ class IqroReaderScreen extends StatefulWidget {
 }
 
 class _IqroReaderScreenState extends State<IqroReaderScreen> {
+  // Samakan baseUrl dengan login_screen.dart
+  // Chrome/Web: http://localhost:3000/api | Emulator: http://10.0.2.2:3000/api | HP Fisik: http://<IP_LAPTOP>:3000/api
+  static const String _baseUrl = 'http://localhost:3000/api';
+
   late int _page = widget.initialPage;
   int _selected = -1; // -1 = contoh di atas yang tersorot
+  bool _saving = false;
+  bool _serverDone = false;
+  int? _serverPageId;
 
   IqroJilid get _jilid => IqroData.jilid(widget.jilid);
   IqroPage get _data => IqroData.page(widget.jilid, _page);
@@ -37,6 +48,57 @@ class _IqroReaderScreenState extends State<IqroReaderScreen> {
 
   String get _soundArabic =>
       _selected < 0 ? _data.exampleArabic : _data.cells[_selected].arabic;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncPageFromServer();
+  }
+
+  Future<String> _getToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('access_token') ?? ApiSession.accessToken;
+  }
+
+  /// Ambil pageId asli dari PostgreSQL & sinkronkan status selesai halaman ini.
+  Future<int?> _syncPageFromServer() async {
+    try {
+      final token = await _getToken();
+      if (token.isEmpty) return null;
+
+      final response = await http.get(
+        Uri.parse('$_baseUrl/reading/jilids/${widget.jilid}/pages/$_page'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+          'ngrok-skip-browser-warning': 'true',
+        },
+      );
+
+      if (!mounted) return null;
+
+      if (response.statusCode == 200) {
+        final Map data = jsonDecode(response.body) as Map;
+        final int? pageId = (data['id'] as num?)?.toInt();
+        final bool isCompleted = data['isCompleted'] == true;
+
+        setState(() {
+          _serverPageId = pageId;
+          _serverDone = isCompleted;
+        });
+
+        if (isCompleted && mounted) {
+          await context
+              .read<ProgressProvider>()
+              .markIqroDone(widget.jilid, _page);
+        }
+        return pageId;
+      }
+    } catch (e) {
+      debugPrint('ERROR _syncPageFromServer: $e');
+    }
+    return null;
+  }
 
   void _select(int i) {
     setState(() => _selected = i);
@@ -49,7 +111,10 @@ class _IqroReaderScreenState extends State<IqroReaderScreen> {
     setState(() {
       _page = page;
       _selected = -1;
+      _serverDone = false;
+      _serverPageId = null;
     });
+    _syncPageFromServer();
   }
 
   @override
@@ -59,15 +124,90 @@ class _IqroReaderScreenState extends State<IqroReaderScreen> {
   }
 
   Future<void> _markDone() async {
+    if (_saving) return;
+
     final messenger = ScaffoldMessenger.of(context);
-    await context.read<ProgressProvider>().markIqroDone(widget.jilid, _page);
-    messenger.showSnackBar(SnackBar(
-        content: Text('Halaman $_page ditandai selesai. Progres tersimpan.')));
+    final progressProvider = context.read<ProgressProvider>();
+
+    setState(() => _saving = true);
+
+    // 1. Simpan di state lokal Flutter agar UI langsung responsif
+    await progressProvider.markIqroDone(widget.jilid, _page);
+
+    try {
+      final token = await _getToken();
+      if (token.isEmpty) {
+        if (mounted) setState(() => _saving = false);
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Sesi login tidak ditemukan. Silakan login ulang.'),
+          ),
+        );
+        return;
+      }
+
+      // 2. Pastikan pageId database sudah didapat
+      final int? pageId = _serverPageId ?? await _syncPageFromServer();
+
+      if (pageId == null) {
+        if (mounted) setState(() => _saving = false);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Halaman $_page selesai (lokal), gagal menemukan ID halaman di server.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      // 3. Kirim POST ke NestJS agar tercatat di PostgreSQL & membuka lencana
+      final response = await http.post(
+        Uri.parse('$_baseUrl/reading/pages/$pageId/complete'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+          'ngrok-skip-browser-warning': 'true',
+        },
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          _serverDone = true;
+        }
+      });
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Halaman $_page ditandai selesai & tersimpan ke akun.',
+            ),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Gagal menyimpan progres ke server (${response.statusCode}).',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Error koneksi server: $e')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final done =
+    final done = _serverDone ||
         context.watch<ProgressProvider>().isIqroPageDone(widget.jilid, _page);
     final data = _data;
     final isJilid2 = widget.jilid == 2;
@@ -180,7 +320,9 @@ class _IqroReaderScreenState extends State<IqroReaderScreen> {
                   ),
                   const SizedBox(height: 10),
                   PrimaryButton(
-                    label: done ? 'Sudah selesai ✓' : 'Tandai selesai',
+                    label: _saving
+                        ? 'Menyimpan...'
+                        : (done ? 'Sudah selesai ✓' : 'Tandai selesai'),
                     color: AppColors.success,
                     onPressed: _markDone,
                   ),
