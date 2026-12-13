@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+
+import '../iqro1/iqro_base_screen.dart';
+
+class Iqro6Screen extends StatelessWidget {
+  const Iqro6Screen({super.key});
+
+  static const IqroHalaman _data = IqroHalaman(
+    instruksi: '',
+    legend: [],
+    // Tidak ada garis vertikal sama sekali (hanya garis antar baris)
+    barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6, 7},
+
+    baris: [
+      // 0: dua contoh penyambungan. Sel pertama = bagian kanan.
+      ['عَ دَ = عَدَ', 'بَ عَ = بَعَ'],
+      // 1: satu sel di tengah.
+      ['بَ عَ دَ = بَعَدَ'],
+      // 2-7: tiap baris dua sel, tiap sel dua kata.
+      // Sel pertama = bagian kanan, sel kedua = bagian kiri.
+      ['رَعَتَ  تَعَرَ', '·', 'عَتَرَ  رَتَعَ'],
+      ['عَبَصَ  صَعَبَ','·', 'يَغَضَ  غَيَضَ'],
+      ['حَذَرَ  جَعَلَ', '·','شَطَكَ  نَبَغَ'],
+      ['غَيَنَ  ثَغَفَ', '·','عَتَقَ  مَنَعَ'],
+      ['ثَقَلَ  نَظَمَ', '·','رَهَقَ  وَسَعَ'],
+      ['عَزَلَ  نَعَسَ', '·','غَوَضَ  يَغَضَ'],
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    // jilid: 2 wajib, supaya Berikutnya/Sebelumnya memakai router Jilid 2.
+    return const IqroHalamanView(
+      jilid: 2,
+      halaman: 6,
+      totalHalaman: 31,
+      data: _data,
+    );
+  }
+}

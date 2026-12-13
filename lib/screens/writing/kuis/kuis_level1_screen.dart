@@ -50,7 +50,7 @@ class _KuisLevel1ScreenState extends State<KuisLevel1Screen>
   // Data soal Level 1
   static const int _level = 1;
   static const int _totalLevel = 10;
-  static const String _suara = 'با'; // teks Arab yang diucapkan
+  static const String _suara = 'بَـذَنَ'; // teks Arab yang diucapkan
   static const String _bentukLabel = 'Bentuk awal';
   static const String _caption = 'yang kamu dengar di awal kata';
   static const List<String> _pilihan = ['سَـ', 'نِـ', 'بَـ', 'ـبَ'];

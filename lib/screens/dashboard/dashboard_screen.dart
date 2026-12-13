@@ -205,8 +205,11 @@ class _BerandaTab extends StatelessWidget {
                       color: _orange,
                       title: 'Membaca\nIqro',
                       subtitle: 'Jilid 1 dan 2, ada suara',
-                      icon: const Icon(Icons.menu_book_rounded,
-                          size: 40, color: _orange),
+                      icon: const _IkonMenu(
+                        asset: 'assets/images/ikon_iqro.png',
+                        cadangan: Icon(Icons.menu_book_rounded,
+                            size: 40, color: _orange),
+                      ),
                       // Buka layar "Pilih jilid" dulu, bukan langsung Jilid 1
                       onTap: () => Navigator.push(
                         context,
@@ -220,8 +223,11 @@ class _BerandaTab extends StatelessWidget {
                       color: _green,
                       title: 'Menulis',
                       subtitle: 'Tulis di layar, dapat bintang',
-                      icon: const Icon(Icons.edit_rounded,
-                          size: 40, color: _green),
+                      icon: const _IkonMenu(
+                        asset: 'assets/images/ikon_menulis.png',
+                        cadangan: Icon(Icons.edit_rounded,
+                            size: 40, color: _green),
+                      ),
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -234,12 +240,15 @@ class _BerandaTab extends StatelessWidget {
                       color: _purple,
                       title: 'Kuis',
                       subtitle: '10 level huruf sambung',
-                      icon: const Text(
-                        '?',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                          color: _navy,
+                      icon: const _IkonMenu(
+                        asset: 'assets/images/ikon_kuis.png',
+                        cadangan: Text(
+                          '?',
+                          style: TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                            color: _navy,
+                          ),
                         ),
                       ),
                       onTap: () => Navigator.push(
@@ -256,6 +265,26 @@ class _BerandaTab extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Ikon menu dari gambar. Kalau file gambarnya belum ada,
+/// otomatis memakai [cadangan] (ikon bawaan) supaya aplikasi tidak error.
+class _IkonMenu extends StatelessWidget {
+  final String asset;
+  final Widget cadangan;
+
+  const _IkonMenu({required this.asset, required this.cadangan});
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      asset,
+      width: 46,
+      height: 46,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => cadangan,
     );
   }
 }

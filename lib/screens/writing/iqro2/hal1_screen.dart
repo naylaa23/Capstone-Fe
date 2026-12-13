@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../iqro1/iqro_base_screen.dart';
 
-class Iqro2Halaman1Screen extends StatelessWidget {
-  const Iqro2Halaman1Screen({super.key});
+class Iqro1Screen extends StatelessWidget {
+  const Iqro1Screen({super.key});
 
   static const IqroHalaman _data = IqroHalaman(
     instruksi: '',

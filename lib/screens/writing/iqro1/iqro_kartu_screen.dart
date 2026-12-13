@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'iqro_halaman_screen.dart';
 
@@ -11,6 +12,27 @@ class IqroKartu extends StatelessWidget {
 
   static const Color _navy = Color(0xFF2A1B6B);
   static const Color _purple = Color(0xFF6C3FD6);
+
+  // ---- Angka yang boleh diutak-atik ----
+  //
+  // ATURAN: _tinggiMinBaris harus lebih besar dari
+  //   _ukuranHuruf x _jarakBaris + 2 x _ruangAtasBawah
+  // Kalau tidak, huruf akan dikecilkan otomatis supaya muat.
+  // Sekarang: 36 x 1.5 + 2 x 10 = 74, lebih kecil dari 76, jadi aman.
+
+  /// Tinggi minimum satu baris. Kalau layar tidak cukup untuk semua baris
+  /// dengan tinggi ini, kartu bisa digulir ke bawah.
+  static const double _tinggiMinBaris = 76;
+
+  /// Ukuran huruf di tabel.
+  static const double _ukuranHuruf = 36;
+
+  /// Jarak ruang di atas dan bawah huruf (height).
+  static const double _jarakBaris = 1.5;
+
+  /// Ruang kosong di atas dan di bawah tiap sel (dalam piksel).
+  /// Ini yang menjauhkan harakat dari garis.
+  static const double _ruangAtasBawah = 10;
 
   @override
   Widget build(BuildContext context) {
@@ -83,9 +105,9 @@ class IqroKartu extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
                       t,
-                      style: const TextStyle(
+                      style: GoogleFonts.amiri(
                         fontSize: 34,
-                        height: 1.3,
+                        height: 1.5,
                         color: _navy,
                       ),
                     ),
@@ -98,11 +120,13 @@ class IqroKartu extends StatelessWidget {
 
         // Kotak bacaan
         Expanded(
-          child: Column(
-            children: [
-              for (int r = 0; r < d.baris.length; r++)
-                Expanded(
-                  child: _baris(
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final jumlah = d.baris.length;
+              final tinggiBagi = jumlah == 0 ? 0.0 : c.maxHeight / jumlah;
+              final muat = tinggiBagi >= _tinggiMinBaris;
+
+              Widget baris(int r) => _baris(
                     d.baris[r],
                     garisBawah: d.tampilkanGaris && r < d.baris.length - 1,
                     // Garis vertikal tidak dipakai di baris judul dan di
@@ -111,9 +135,28 @@ class IqroKartu extends StatelessWidget {
                         !(d.adaJudul && r == 0) &&
                         !d.barisTanpaPembagi.contains(r),
                     hurufPerBalok: d.hurufPerBalok,
-                  ),
+                  );
+
+              // Layar cukup tinggi: baris dibagi rata mengisi kartu
+              if (muat) {
+                return Column(
+                  children: [
+                    for (int r = 0; r < jumlah; r++) Expanded(child: baris(r)),
+                  ],
+                );
+              }
+
+              // Layar kurang tinggi: tiap baris diberi tinggi minimum dan
+              // kartu bisa digulir
+              return SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (int r = 0; r < jumlah; r++)
+                      SizedBox(height: _tinggiMinBaris, child: baris(r)),
+                  ],
                 ),
-            ],
+              );
+            },
           ),
         ),
       ],
@@ -155,15 +198,21 @@ class IqroKartu extends StatelessWidget {
             for (int i = 0; i < sel.length; i++) ...[
               if (adaGarisSebelum(i)) Container(width: 2, color: _purple),
               Expanded(
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      sel[i],
-                      style: const TextStyle(
-                        fontSize: 32,
-                        height: 1.3,
-                        color: _navy,
+                child: Padding(
+                  // Ruang kosong supaya harakat tidak menempel ke garis
+                  padding: const EdgeInsets.symmetric(
+                    vertical: _ruangAtasBawah,
+                  ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        sel[i],
+                        style: GoogleFonts.amiri(
+                          fontSize: _ukuranHuruf,
+                          height: _jarakBaris,
+                          color: _navy,
+                        ),
                       ),
                     ),
                   ),

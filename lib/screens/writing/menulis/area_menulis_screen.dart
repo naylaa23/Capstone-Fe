@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../services/api_session.dart';
@@ -32,6 +33,13 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
   static const Color _orange = Color(0xFFFF7A00);
 
   static const int _maks = 3;
+
+  /// Ukuran huruf Arab (font Amiri) di kotak pilihan huruf. Amiri tampak
+  /// sedikit lebih kecil dari font bawaan, jadi angkanya dibuat lebih besar.
+  static const double _ukuranHurufChip = 26;
+
+  /// Garis penyambung (tatwil), dipakai untuk menggambar bentuk
+  /// awal / tengah / akhir sebuah huruf.
   static const String _tatwil = '\u0640';
 
   static const Set<String> _tidakMenyambung = {
@@ -262,8 +270,9 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
         }
       } else {
         final dynamic rawMsg = data['message'];
-        final String errMsg =
-            rawMsg is List ? rawMsg.first.toString() : (rawMsg ?? 'Gagal mengecek tulisan');
+        final String errMsg = rawMsg is List
+            ? rawMsg.first.toString()
+            : (rawMsg ?? 'Gagal mengecek tulisan');
         _snack('Error (${response.statusCode}): $errMsg');
       }
     } catch (e) {
@@ -337,7 +346,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
             ],
           ),
           const SizedBox(height: 10),
-
           SizedBox(
             width: double.infinity,
             height: 52,
@@ -431,7 +439,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
         ],
       ),
       const SizedBox(height: 10),
-
       Row(
         children: [
           for (int i = _maks - 1; i >= 0; i--) ...[
@@ -441,7 +448,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
         ],
       ),
       const SizedBox(height: 8),
-
       SizedBox(
         height: _dipilih.isEmpty ? 40 : 78,
         child: _dipilih.isEmpty
@@ -482,7 +488,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
               ),
       ),
       const SizedBox(height: 6),
-
       GridView.count(
         crossAxisCount: 4,
         mainAxisSpacing: 8,
@@ -630,6 +635,9 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     );
   }
 
+  // Chip pilihan huruf. Sudah dipilih = bingkai ungu + centang.
+  // Kalau slot penuh, chip yang belum dipilih memudar.
+  // Huruf Arab di chip memakai font Amiri.
   Widget _chip(HurufMenulis h) {
     final dipilih = _dipilih.contains(h);
     final redup = _dipilih.length >= _maks && !dipilih;
@@ -660,8 +668,8 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
                       children: [
                         Text(
                           h.arab,
-                          style: const TextStyle(
-                            fontSize: 22,
+                          style: GoogleFonts.amiri(
+                            fontSize: _ukuranHurufChip,
                             height: 1.3,
                             color: _navy,
                           ),
@@ -688,6 +696,7 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     );
   }
 
+  // Chip kecil saat "Contoh" aktif. Juga memakai font Amiri.
   Widget _chipKecil(HurufMenulis h) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -700,7 +709,7 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
         children: [
           Text(
             h.arab,
-            style: const TextStyle(fontSize: 18, height: 1.3, color: _navy),
+            style: GoogleFonts.amiri(fontSize: 20, height: 1.3, color: _navy),
           ),
           const SizedBox(width: 4),
           Text(
@@ -728,7 +737,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
           ),
         ),
         Positioned.fill(child: CustomPaint(painter: GarisBantu())),
-
         Center(
           child: aktif
               ? FittedBox(
@@ -755,7 +763,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
                   ),
                 ),
         ),
-
         if (aktif && _modeContoh)
           Positioned.fill(
             child: IgnorePointer(
@@ -768,9 +775,8 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
           Positioned.fill(
             child: RawGestureDetector(
               gestures: {
-                EagerGestureRecognizer:
-                    GestureRecognizerFactoryWithHandlers<
-                        EagerGestureRecognizer>(
+                EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<
+                    EagerGestureRecognizer>(
                   () => EagerGestureRecognizer(),
                   (EagerGestureRecognizer instance) {},
                 ),
@@ -791,7 +797,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
               ),
             ),
           ),
-
         const Positioned(
           top: 12,
           right: 16,
@@ -804,7 +809,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
             ),
           ),
         ),
-
         if (_modeContoh)
           const Positioned(
             left: 16,
@@ -817,7 +821,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
               ],
             ),
           ),
-
         Positioned.fill(
           child: IgnorePointer(
             child: CustomPaint(

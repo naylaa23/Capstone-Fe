@@ -45,10 +45,10 @@ class _KuisLevel7ScreenState extends State<KuisLevel7Screen>
   // Data soal Level 7
   static const int _level = 7;
   static const int _totalLevel = 10;
-  static const String _suara = 'ـعُ'; // teks Arab yang diucapkan
+  static const String _suara = 'نَصَحَ'; // teks Arab yang diucapkan
   static const String _bentukLabel = 'Bentuk akhir';
   static const String _caption = 'yang kamu dengar di akhir kata';
-  static const List<String> _pilihan = ['ـفُ', 'ـقُ', 'ـغُ', 'ـعُ'];
+  static const List<String> _pilihan = ['ـفُ', 'ـقُ', 'ـغُ', 'حَ'];
 
   // Bentuk tiap pilihan (urutan sama dengan _pilihan). Dipakai untuk teks
   // di sheet "Belum tepat". Semua pilihan di level ini berbentuk akhir,

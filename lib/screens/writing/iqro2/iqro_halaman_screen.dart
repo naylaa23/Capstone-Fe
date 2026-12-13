@@ -1,8 +1,36 @@
+/// Kotak peringatan di tengah beberapa baris.
+/// Contoh: "Keliru Baca Panjang - Pendek Adalah KESALAHAN BESAR !!"
+class IqroKotakTengah {
+  /// Index baris awal (mulai dari 0).
+  final int dariBaris;
+
+  /// Index baris akhir (termasuk).
+  final int sampaiBaris;
+
+  /// Teks biasa di dalam kotak.
+  final String teks;
+
+  /// Teks tebal di bagian bawah kotak (opsional).
+  final String teksTebal;
+
+  const IqroKotakTengah({
+    required this.dariBaris,
+    required this.sampaiBaris,
+    required this.teks,
+    this.teksTebal = '',
+  });
+}
+
 /// Isi satu halaman Iqro.
 class IqroHalaman {
+  /// Tampil di paling atas kartu.
   final String instruksi;
-  final List<String> legend; // baris contoh di bawah instruksi
-  final List<List<String>> baris; // urutan baca: dari kanan ke kiri
+
+  /// Baris contoh di bawah instruksi.
+  final List<String> legend;
+
+  /// Urutan baca: dari kanan ke kiri.
+  final List<List<String>> baris;
 
   /// true = baris pertama di [baris] adalah judul (tanpa garis tengah).
   final bool adaJudul;
@@ -11,7 +39,7 @@ class IqroHalaman {
   final bool tampilkanGaris;
 
   /// Nomor baris (mulai dari 0, termasuk baris judul) yang tidak punya
-  /// garis tengah. Contoh: {6, 7} = dua baris terakhir tanpa garis tengah.
+  /// garis vertikal. Contoh: {6, 7} = dua baris terakhir tanpa garis.
   final Set<int> barisTanpaPembagi;
 
   /// Kalau diisi, garis vertikal muncul setiap N huruf.
@@ -23,6 +51,23 @@ class IqroHalaman {
   /// bukan garis lurus. Contoh: {0} = garis di bawah baris pertama putus-putus.
   final Set<int> barisGarisPutus;
 
+  /// Teks catatan di bawah kotak bacaan (dengan garis pemisah di atasnya).
+  /// Kalau kosong, tidak ditampilkan.
+  final String catatan;
+
+  /// Per baris: nomor sel (mulai dari 0) yang isinya teks Latin.
+  /// Contoh: {0: {1}} = baris 0, sel ke-1 adalah teks Latin.
+  final Map<int, Set<int>> selLatin;
+
+  /// Ukuran font khusus per baris. Contoh: {0: 30}.
+  final Map<int, double> ukuranFontBaris;
+
+  /// Teks yang tampil di paling bawah kartu. Kosong = tidak ditampilkan.
+  final String instruksiBawah;
+
+  /// Kotak peringatan di tengah beberapa baris. Null = tidak ada.
+  final IqroKotakTengah? kotakTengah;
+
   const IqroHalaman({
     required this.instruksi,
     required this.legend,
@@ -32,5 +77,10 @@ class IqroHalaman {
     this.barisTanpaPembagi = const {},
     this.hurufPerBalok,
     this.barisGarisPutus = const {},
+    this.catatan = '',
+    this.selLatin = const {},
+    this.ukuranFontBaris = const {},
+    this.instruksiBawah = '',
+    this.kotakTengah,
   });
 }

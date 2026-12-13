@@ -1,23 +1,41 @@
+/// Kotak peringatan di tengah beberapa baris.
+class IqroKotakTengah {
+  final int dariBaris;
+  final int sampaiBaris;
+  final String teks;
+  final String teksTebal;
+
+  const IqroKotakTengah({
+    required this.dariBaris,
+    required this.sampaiBaris,
+    required this.teks,
+    this.teksTebal = '',
+  });
+}
+
 /// Isi satu halaman Iqro.
 class IqroHalaman {
   final String instruksi;
-  final List<String> legend; // baris contoh di bawah instruksi
-  final List<List<String>> baris; // urutan baca: dari kanan ke kiri
-
-  /// true = baris pertama di [baris] adalah judul (tanpa garis tengah).
+  final List<String> legend;
+  final List<List<String>> baris;
   final bool adaJudul;
-
-  /// false = tidak ada garis antar huruf dan antar baris.
   final bool tampilkanGaris;
-
-  /// Nomor baris (mulai dari 0, termasuk baris judul) yang tidak punya
-  /// garis vertikal. Contoh: {6, 7} = dua baris terakhir tanpa garis.
   final Set<int> barisTanpaPembagi;
-
-  /// Kalau diisi, garis vertikal muncul setiap N huruf.
-  /// Contoh: 3 = satu baris 9 huruf dibagi jadi 3 balok berisi 3 huruf.
-  /// Kalau kosong (null), garis hanya satu di tengah baris.
   final int? hurufPerBalok;
+  final Set<int> barisGarisPutus;
+  final String catatan;
+
+  /// Per baris: nomor sel (mulai dari 0) yang isinya teks Latin.
+  final Map<int, Set<int>> selLatin;
+
+  /// Ukuran font khusus per baris. Contoh: {0: 30}.
+  final Map<int, double> ukuranFontBaris;
+
+  /// Teks yang tampil di paling bawah kartu.
+  final String instruksiBawah;
+
+  /// Kotak peringatan di tengah beberapa baris. Null = tidak ada.
+  final IqroKotakTengah? kotakTengah;
 
   const IqroHalaman({
     required this.instruksi,
@@ -27,5 +45,11 @@ class IqroHalaman {
     this.tampilkanGaris = true,
     this.barisTanpaPembagi = const {},
     this.hurufPerBalok,
+    this.barisGarisPutus = const {},
+    this.catatan = '',
+    this.selLatin = const {},
+    this.ukuranFontBaris = const {},
+    this.instruksiBawah = '',
+    this.kotakTengah,
   });
 }

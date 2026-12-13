@@ -44,10 +44,10 @@ class _KuisLevel3ScreenState extends State<KuisLevel3Screen>
   // Data soal Level 3
   static const int _level = 3;
   static const int _totalLevel = 10;
-  static const String _suara = 'كِـ'; // teks Arab yang diucapkan
+  static const String _suara = 'كَاتَبَ'; // teks Arab yang diucapkan
   static const String _bentukLabel = 'Bentuk awal';
   static const String _caption = 'yang kamu dengar di awal kata';
-  static const List<String> _pilihan = ['ـنِ', 'ـقُ', 'كِـ', 'ـكِ'];
+  static const List<String> _pilihan = ['ـنِ', 'ـقُ', 'كَا', 'ـكِ'];
 
   // Bentuk tiap pilihan (urutan sama dengan _pilihan). Dipakai untuk teks
   // di sheet "Belum tepat".
