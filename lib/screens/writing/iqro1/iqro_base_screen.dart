@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../services/api_session.dart';
 import '../iqro2/iqro_router_screen.dart';
+import 'iqro_audio.dart';
 import 'iqro_halaman_screen.dart';
 import 'iqro_kartu_screen.dart';
 import 'iqro_router_screen.dart';
@@ -45,7 +47,22 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
   static const Color _yellow = Color(0xFFFFC83A);
   static const Color _green = Color(0xFF1FA64A);
 
+  /// false = kotak berwarna tetap sampai balok lain diketuk (enak untuk tes).
+  /// true  = kotak hilang begitu audionya selesai.
+  static const bool _hapusPenandaSetelahSelesai = false;
+
+  /// true = tampilkan nama file audio yang dicari di bawah layar saat balok
+  /// diketuk (untuk mencocokkan dengan isi folder). Ubah ke false kalau
+  /// sudah selesai mengecek.
+  static const bool _tampilkanNamaFile = false;
+
   final FlutterTts _tts = FlutterTts();
+  final IqroAudio _audio = IqroAudio();
+  StreamSubscription<void>? _selesaiSub;
+
+  /// Balok yang sedang diputar: (nomor baris, nomor balok).
+  (int, int)? _balokAktif;
+
   bool _selesai = false;
   bool _saving = false;
   int? _serverPageId;
@@ -57,6 +74,13 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
   void initState() {
     super.initState();
     _syncPageFromServer();
+
+    // Penanda balok dihapus saat audionya selesai (kalau diaktifkan)
+    _selesaiSub = _audio.selesai.listen((_) {
+      if (mounted && _hapusPenandaSetelahSelesai) {
+        setState(() => _balokAktif = null);
+      }
+    });
   }
 
   Future<String> _getToken() async {
@@ -100,8 +124,48 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
 
   @override
   void dispose() {
+    _selesaiSub?.cancel();
     _tts.stop();
+    _audio.dispose();
     super.dispose();
+  }
+
+  // Putar audio satu balok yang diketuk
+  Future<void> _putarBalok(int baris, int balok) async {
+    await _tts.stop();
+    if (!mounted) return;
+    setState(() => _balokAktif = (baris, balok));
+
+    if (_tampilkanNamaFile) {
+      final nama = _audio.path(
+        jilid: widget.jilid,
+        halaman: widget.halaman,
+        baris: baris,
+        balok: balok,
+      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(nama),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+    }
+
+    final ok = await _audio.putar(
+      jilid: widget.jilid,
+      halaman: widget.halaman,
+      baris: baris,
+      balok: balok,
+    );
+
+    if (!ok && mounted) {
+      setState(() => _balokAktif = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Audio balok ini belum tersedia')),
+      );
+    }
   }
 
   Future<void> _dengar() async {
@@ -109,6 +173,8 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
     if (d == null) return;
 
     try {
+      await _audio.berhenti();
+      if (mounted) setState(() => _balokAktif = null);
       await _tts.stop();
       await _tts.setLanguage('ar');
       await _tts.setSpeechRate(0.35);
@@ -127,6 +193,7 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
   // Jilid 2 memakai router Jilid 2, selain itu memakai router Jilid 1.
   void _pindah(int arah) {
     _tts.stop();
+    _audio.berhenti();
 
     final tujuan = widget.jilid == 2
         ? iqroJilid2Screen(widget.halaman + arah)
@@ -231,7 +298,14 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
                 ),
               ),
               const SizedBox(height: 8),
-              Expanded(child: IqroKartu(data: widget.data)),
+              Expanded(
+                child: IqroKartu(
+                  data: widget.data,
+                  tebal: widget.jilid == 2, // Jilid 2 pakai huruf tebal
+                  balokAktif: _balokAktif,
+                  onTapBalok: _putarBalok,
+                ),
+              ),
               const SizedBox(height: 12),
               _navigasi(),
               const SizedBox(height: 10),

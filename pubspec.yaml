@@ -20,6 +20,7 @@ dependencies:
   image_picker: ^1.2.4
 
   http: any
+  audioplayers: ^6.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -30,3 +31,34 @@ flutter:
   assets:
     - assets/images/
     - assets/images/avatars/
+    - assets/audio/iqro1/halaman-1/
+    - assets/audio/iqro1/halaman-2/
+    - assets/audio/iqro1/halaman-3/
+    - assets/audio/iqro1/halaman-4/
+    - assets/audio/iqro1/halaman-5/
+    - assets/audio/iqro1/halaman-6/
+    - assets/audio/iqro1/halaman-7/
+    - assets/audio/iqro1/halaman-8/
+    - assets/audio/iqro1/halaman-9/
+    - assets/audio/iqro1/halaman-10/
+    - assets/audio/iqro1/halaman-11/
+    - assets/audio/iqro1/halaman-12/
+    - assets/audio/iqro1/halaman-13/
+    - assets/audio/iqro1/halaman-14/
+    - assets/audio/iqro1/halaman-15/
+    - assets/audio/iqro1/halaman-16/
+    - assets/audio/iqro1/halaman-17/
+    - assets/audio/iqro1/halaman-18/
+    - assets/audio/iqro1/halaman-19/
+    - assets/audio/iqro1/halaman-20/
+    - assets/audio/iqro1/halaman-21/
+    - assets/audio/iqro1/halaman-22/
+    - assets/audio/iqro1/halaman-23/
+    - assets/audio/iqro1/halaman-24/
+    - assets/audio/iqro1/halaman-25/
+    - assets/audio/iqro1/halaman-26/
+    - assets/audio/iqro1/halaman-27/
+    - assets/audio/iqro1/halaman-28/
+    - assets/audio/iqro1/halaman-29/
+    - assets/audio/iqro1/halaman-30/
+    - assets/audio/iqro1/halaman-31/

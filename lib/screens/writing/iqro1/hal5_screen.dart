@@ -13,17 +13,17 @@ class Iqro5Screen extends StatelessWidget {
     barisTanpaPembagi: {7},
     baris: [
       // 0: baris judul (urutan baca dari kanan: ja, ha)
-      ['جَ','حَ'],
+      ['جَ', 'حَ'],
       // 1-6: baris isi dengan garis tengah (semuanya 6 huruf),
       // dibaca dari kanan ke kiri
       ['جَ', 'اَ', 'حَ', 'جَ', 'حَ', 'ثَ'],
       ['حَ', 'جَ', 'تَ', 'بَ', 'حَ', 'ثَ'],
       ['جَ', 'حَ', 'تَ', 'اَ', 'حَ', 'بَ'],
       ['جَ', 'اَ', 'ثَ', 'حَ', 'اَ', 'حَ'],
-      ['ثَ', 'حَ', 'بَ', 'تَ', 'اَ', 'حَ'],
+      ['ثَ', 'بَ', 'حَ', 'تَ', 'اَ', 'حَ'],
       ['اَ', 'جَ', 'جَ', 'اَ', 'حَ', 'حَ'],
-      // 7: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['اَ', 'بَ', 'تَ', 'ثَ', 'جَ', 'حَ'],
+      // 7: deretan huruf berurutan, satu blok (satu sel)
+      [' اَ  بَ  تَ  ثَ  جَ  حَ  خَ '],
     ],
   );
 

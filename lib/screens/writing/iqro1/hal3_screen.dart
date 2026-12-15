@@ -5,21 +5,26 @@ import 'iqro_base_screen.dart';
 class Iqro3Screen extends StatelessWidget {
   const Iqro3Screen({super.key});
 
-  static const IqroHalaman _data = IqroHalaman(
+  // Sel pertama tiap baris = paling kanan (urutan baca Arab).
+  static const _data = IqroHalaman(
     instruksi: '',
     legend: [],
-    adaJudul: true, // baris pertama = judul, tanpa garis tengah
+    // Baris pertama = judul (satu balok utuh, audio b0_k1)
+    adaJudul: true,
+    // Baris terakhir (indeks 7) tidak punya garis vertikal di tengah
+    barisTanpaPembagi: {7},
     baris: [
-      // Baris judul (huruf besar paling atas)
+      // 0: judul
       ['بَ', 'تَ', 'ثَ'],
-      // Baris isi: dibaca dari kanan ke kiri
-      ['تَ', 'بَ', 'ثَ', 'ثَ', 'بَ', 'تَ'],
-      ['بَ', 'تَ', 'ثَ', 'تَ', 'ثَ', 'بَ'],
-      ['اَ', 'بَ', 'ثَ', 'ثَ', 'تَ', 'بَ'],
-      ['ثَ', 'بَ', 'تَ', 'بَ', 'اَ', 'تَ'],
-      ['تَ', 'ثَ', 'بَ', 'اَ', 'ثَ', 'بَ'],
-      ['بَ', 'ثَ', 'تَ', 'تَ', 'بَ', 'ثَ'],
-      ['ثَ', 'اَ', 'بَ', 'تَ', 'تَ', 'بَ', 'ثَ', 'اَ'],
+      // 1-6: enam sel, garis vertikal di tengah
+      ['ثَ', 'اَ', 'بَ', 'ثَ', 'بَ', 'تَ'],
+      ['بَ', 'تَ', 'تَ', 'بَ', 'اَ', 'ثَ'],
+      ['اَ', 'تَ', 'بَ', 'ثَ', 'بَ', 'ثَ'],
+      ['تَ', 'بَ', 'تَ', 'اَ', 'ثَ', 'ثَ'],
+      ['تَ', 'تَ', 'اَ', 'بَ', 'ثَ', 'ثَ'],
+      ['ثَ', 'بَ', 'تَ', 'بَ', 'تَ', 'ثَ'],
+      // 7: satu blok utuh berisi delapan huruf (dipisah spasi, dibaca terpisah)
+      ['اَ بَ تَ ثَ اَ بَ تَ ثَ'],
     ],
   );
 
