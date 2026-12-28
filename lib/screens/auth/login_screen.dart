@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,8 +29,15 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _hide = true;
   bool _remember = false;
   bool _loading = false;
+  bool _googleLoading = false;
   bool _emailError = false;
   bool _passError = false;
+
+  late final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: const ['email', 'profile'],
+    clientId: kIsWeb ? ApiSession.googleWebClientId : null,
+    serverClientId: kIsWeb ? null : ApiSession.googleWebClientId,
+  );
 
   @override
   void initState() {
@@ -60,7 +69,47 @@ class _LoginScreenState extends State<LoginScreen> {
     return RegExp(r'^[\w\.\-+]+@[\w\-]+(\.[\w\-]+)+$').hasMatch(e);
   }
 
-  // --- INTEGRASI HTTP API NESTJS ---
+  Future<void> _simpanSesiDanMasuk(
+    Map<String, dynamic> data,
+    String fallbackEmail, {
+    bool simpanRemember = false,
+  }) async {
+    final Map<String, dynamic> userMap =
+        (data['user'] as Map<String, dynamic>?) ?? {};
+    final String userId = userMap['id']?.toString() ?? '';
+    final String userName = userMap['fullName']?.toString() ?? 'Pengguna';
+    final String userEmail = userMap['email']?.toString() ?? fallbackEmail;
+    final String token =
+        (data['accessToken'] ?? data['access_token'] ?? '').toString();
+
+    ApiSession.accessToken = token;
+    ApiSession.userName = userName;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('access_token', token);
+    await prefs.setString('user_id', userId);
+    await prefs.setString('user_name', userName);
+    await prefs.setString('user_email', userEmail);
+
+    if (simpanRemember) {
+      await prefs.setBool('remember_me', _remember);
+      if (_remember) {
+        await prefs.setString('saved_email', fallbackEmail);
+      } else {
+        await prefs.remove('saved_email');
+      }
+    }
+
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DashboardScreen(nama: userName),
+      ),
+    );
+  }
+
+  // --- LOGIN EMAIL & KATA SANDI ---
   Future<void> _login() async {
     final email = _emailC.text.trim();
     final pass = _passC.text;
@@ -97,19 +146,10 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // CATATAN HOST IP:
-    // 1. Chrome / Web         -> 'http://localhost:3000/api'
-    // 2. Android Emulator     -> 'http://10.0.2.2:3000/api'
-    // 3. HP Fisik (Samsung)   -> 'http://<IP_WIFI_LAPTOP>:3000/api'
-    const String baseUrl = 'http://localhost:3000/api';
-
     try {
       final response = await http.post(
-        Uri.parse('$baseUrl/auth/login'),
-        headers: {
-          'Content-Type': 'application/json',
-          'ngrok-skip-browser-warning': 'true',
-        },
+        Uri.parse('${ApiSession.baseUrl}/auth/login'),
+        headers: ApiSession.headers(),
         body: jsonEncode({
           'email': email,
           'password': pass,
@@ -117,55 +157,21 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (!mounted) return;
-
-      final data = jsonDecode(response.body);
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final Map<String, dynamic> userMap =
-            (data['user'] as Map<String, dynamic>?) ?? {};
-        final String userId = userMap['id']?.toString() ?? '';
-        final String userName = userMap['fullName']?.toString() ?? 'Pengguna';
-        final String userEmail = userMap['email']?.toString() ?? email;
-        final String token =
-            (data['accessToken'] ?? data['access_token'] ?? '').toString();
-
-        // 1. Simpan ke sesi memori global (untuk AreaMenulisScreen, dll.)
-        ApiSession.accessToken = token;
-        ApiSession.userName = userName;
-
-        // 2. Simpan ke penyimpanan lokal agar Profil, Lencana, dan Room tidak dummy
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('access_token', token);
-        await prefs.setString('user_id', userId);
-        await prefs.setString('user_name', userName);
-        await prefs.setString('user_email', userEmail);
-        await prefs.setBool('remember_me', _remember);
-        if (_remember) {
-          await prefs.setString('saved_email', email);
-        } else {
-          await prefs.remove('saved_email');
-        }
-
-        if (!mounted) return;
         setState(() => _loading = false);
-
-        // Pindah ke Dashboard dengan membawa nama pengguna dari database
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => DashboardScreen(nama: userName),
-          ),
-        );
+        await _simpanSesiDanMasuk(data, email, simpanRemember: true);
       } else {
-        // Sandi/Email salah atau belum verifikasi OTP
         setState(() {
           _loading = false;
           _passError = true;
         });
 
         final dynamic rawMsg = data['message'];
-        final String errorMsg =
-            rawMsg is List ? rawMsg.first : (rawMsg ?? 'Login gagal');
+        final String errorMsg = rawMsg is List
+            ? rawMsg.first.toString()
+            : (rawMsg ?? 'Login gagal').toString();
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -188,6 +194,89 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  // --- LOGIN GOOGLE (TERTAUT KE 1 AKUN TERPUSAT) ---
+  Future<void> _loginWithGoogle() async {
+    if (_googleLoading || _loading) return;
+
+    if (ApiSession.googleWebClientId.startsWith('ISI_WEB_CLIENT_ID')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Isi ApiSession.googleWebClientId di lib/services/api_session.dart dulu ya.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _googleLoading = true);
+
+    try {
+      await _googleSignIn.signOut();
+      final googleUser = await _googleSignIn.signIn();
+
+      if (googleUser == null) {
+        if (mounted) setState(() => _googleLoading = false);
+        return;
+      }
+
+      final googleAuth = await googleUser.authentication;
+      final idToken = googleAuth.idToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        if (!mounted) return;
+        setState(() => _googleLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Token Google tidak ditemukan. Pastikan Web Client ID & SHA-1 sudah terdaftar di Google Cloud.',
+            ),
+            backgroundColor: _red,
+          ),
+        );
+        return;
+      }
+
+      final response = await http.post(
+        Uri.parse('${ApiSession.baseUrl}/auth/google'),
+        headers: ApiSession.headers(),
+        body: jsonEncode({'idToken': idToken}),
+      );
+
+      if (!mounted) return;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        setState(() => _googleLoading = false);
+        await _simpanSesiDanMasuk(data, googleUser.email);
+      } else {
+        setState(() => _googleLoading = false);
+        final dynamic rawMsg = data['message'];
+        final String errorMsg = rawMsg is List
+            ? rawMsg.first.toString()
+            : (rawMsg ?? 'Login Google gagal').toString();
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(errorMsg),
+            backgroundColor: _red,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('GOOGLE_LOGIN_ERROR: $e');
+      if (!mounted) return;
+      setState(() => _googleLoading = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal masuk dengan Google: $e'),
+          backgroundColor: _red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
@@ -199,7 +288,6 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SingleChildScrollView(
         child: Stack(
           children: [
-            // Gambar header
             Image.asset(
               'assets/images/login1.png',
               width: double.infinity,
@@ -210,7 +298,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 color: const Color(0xFFBFE3F5),
               ),
             ),
-
             Image.asset(
               'assets/images/login2.png',
               width: double.infinity,
@@ -221,8 +308,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 color: const Color(0xFFBFE3F5),
               ),
             ),
-
-            // Kartu form
             Padding(
               padding:
                   EdgeInsets.only(top: headerH - overlap, left: 12, right: 12),
@@ -239,8 +324,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     _buildTabs(),
                     const SizedBox(height: 16),
-
-                    // Email
                     _label('Email'),
                     const SizedBox(height: 6),
                     _field(
@@ -256,8 +339,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       _errorText(
                           'Format email belum benar. Contoh: nama@email.com.'),
                     const SizedBox(height: 12),
-
-                    // Kata sandi
                     _label('Kata sandi'),
                     const SizedBox(height: 6),
                     _field(
@@ -282,8 +363,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     if (_passError)
                       _errorText('Kata sandi salah. Coba lagi ya.'),
                     const SizedBox(height: 10),
-
-                    // Baris Checkbox & Lupa Sandi
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -330,7 +409,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 16),
                     _loginButton(),
                     const SizedBox(height: 10),
@@ -344,8 +422,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
-
-            // Tombol kembali
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -496,7 +572,7 @@ class _LoginScreenState extends State<LoginScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: _loading ? null : _login,
+          onTap: (_loading || _googleLoading) ? null : _login,
           child: Center(
             child: _loading
                 ? const SizedBox(
@@ -529,29 +605,29 @@ class _LoginScreenState extends State<LoginScreen> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Login Google segera hadir. Silakan masuk menggunakan email dan kata sandi.',
+        onPressed: (_loading || _googleLoading) ? null : _loginWithGoogle,
+        child: _googleLoading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2.2),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.asset('assets/images/logo google.webp',
+                      width: 20, height: 20),
+                  const SizedBox(width: 12),
+                  const Text(
+                    'Lanjutkan dengan Google',
+                    style: TextStyle(
+                      color: Colors.black87,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          );
-        },
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset('assets/images/logo google.webp',
-                width: 20, height: 20),
-            const SizedBox(width: 12),
-            const Text('Lanjutkan dengan Google',
-                style: TextStyle(
-                  color: Colors.black87,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                )),
-          ],
-        ),
       ),
     );
   }

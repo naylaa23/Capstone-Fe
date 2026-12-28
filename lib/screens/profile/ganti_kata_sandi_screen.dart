@@ -1,4 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../services/api_session.dart';
 
 /// Halaman Ganti kata sandi.
 class GantiKataSandiScreen extends StatefulWidget {
@@ -24,7 +30,8 @@ class _GantiKataSandiScreenState extends State<GantiKataSandiScreen> {
   bool _lihatLama = false;
   bool _lihatBaru = false;
   bool _lihatUlang = false;
-  bool _sudahCoba = false; // true setelah tombol simpan ditekan
+  bool _sudahCoba = false;
+  bool _loading = false;
 
   @override
   void initState() {
@@ -42,14 +49,20 @@ class _GantiKataSandiScreenState extends State<GantiKataSandiScreen> {
     super.dispose();
   }
 
-  // ---- Validasi ----
   String? get _errLama => _sudahCoba && _lamaCtrl.text.isEmpty
       ? 'Isi kata sandi lama dulu ya.'
       : null;
 
-  String? get _errBaru => _sudahCoba && _baruCtrl.text.length < _minPanjang
-      ? 'Kata sandi minimal $_minPanjang karakter.'
-      : null;
+  String? get _errBaru {
+    if (!_sudahCoba) return null;
+    if (_baruCtrl.text.length < _minPanjang) {
+      return 'Kata sandi minimal $_minPanjang karakter.';
+    }
+    if (_baruCtrl.text == _lamaCtrl.text) {
+      return 'Kata sandi baru tidak boleh sama dengan kata sandi lama.';
+    }
+    return null;
+  }
 
   String? get _errUlang {
     final belumSama = _ulangCtrl.text != _baruCtrl.text;
@@ -62,18 +75,75 @@ class _GantiKataSandiScreenState extends State<GantiKataSandiScreen> {
     return null;
   }
 
-  void _simpan() {
+  Future<void> _simpan() async {
+    if (_loading) return;
     setState(() => _sudahCoba = true);
 
     final valid = _lamaCtrl.text.isNotEmpty &&
         _baruCtrl.text.length >= _minPanjang &&
+        _baruCtrl.text != _lamaCtrl.text &&
         _ulangCtrl.text == _baruCtrl.text;
     if (!valid) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Kata sandi berhasil diganti')),
-    );
-    Navigator.pop(context);
+    setState(() => _loading = true);
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('access_token') ?? ApiSession.accessToken;
+
+      if (token.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Sesi login habis, silakan masuk ulang'),
+          ),
+        );
+        return;
+      }
+
+      final response = await http.post(
+        Uri.parse('${ApiSession.baseUrl}/auth/change-password'),
+        headers: ApiSession.headers(token: token),
+        body: jsonEncode({
+          'oldPassword': _lamaCtrl.text,
+          'newPassword': _baruCtrl.text,
+        }),
+      );
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kata sandi berhasil diganti')),
+        );
+        Navigator.pop(context);
+      } else {
+        String pesan = 'Gagal mengganti kata sandi';
+        try {
+          final body = jsonDecode(response.body);
+          final msg = body['message'];
+          if (msg is List && msg.isNotEmpty) {
+            pesan = msg.first.toString();
+          } else if (msg is String && msg.isNotEmpty) {
+            pesan = msg;
+          }
+        } catch (_) {}
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(pesan), backgroundColor: _error),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Tidak dapat terhubung ke server: $e'),
+          backgroundColor: _error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -86,7 +156,6 @@ class _GantiKataSandiScreenState extends State<GantiKataSandiScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header
               Row(
                 children: [
                   GestureDetector(
@@ -117,8 +186,6 @@ class _GantiKataSandiScreenState extends State<GantiKataSandiScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-
-              // Form
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -155,12 +222,10 @@ class _GantiKataSandiScreenState extends State<GantiKataSandiScreen> {
                   ),
                 ),
               ),
-
-              // Tombol simpan
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _simpan,
+                  onPressed: _loading ? null : _simpan,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _purple,
                     foregroundColor: Colors.white,
@@ -170,9 +235,10 @@ class _GantiKataSandiScreenState extends State<GantiKataSandiScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: const Text(
-                    'Simpan sandi baru',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                  child: Text(
+                    _loading ? 'Menyimpan...' : 'Simpan sandi baru',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
