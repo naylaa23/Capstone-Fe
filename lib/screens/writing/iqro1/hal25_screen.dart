@@ -18,15 +18,12 @@ class Iqro25Screen extends StatelessWidget {
       // 1-4: baris isi dengan garis tengah (semuanya 9 huruf),
       // dibaca dari kanan ke kiri
       ['وَ', 'زَ', 'رَ', 'وَ', 'لَ', 'غَ', 'دَ', 'وَ', 'مَ'],
-      ['فَ', 'وَ', 'طَ', 'نَ', 'قَ', 'وَ', 'مَ', 'ظَ', 'جَ'],
+      ['فَ', 'طَ', 'نَ', 'قَ', 'وَ', 'مَ', 'ظَ', 'جَ', 'عَ'],
       ['كَ', 'وَ', 'نَ', 'سَ', 'كَ', 'تَ', 'خَ', 'وَ', 'صَ'],
       ['شَ', 'وَ', 'لَ', 'ذَ', 'حَ', 'ضَ', 'وَ', 'نَ', 'وَ'],
-      // 5: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['اَ', 'بَ', 'تَ', 'ثَ', 'جَ', 'حَ', 'خَ', 'دَ', 'ذَ'],
-      // 6: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['رَ', 'زَ', 'سَ', 'شَ', 'صَ', 'ضَ', 'طَ', 'ظَ'],
-      // 7: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['عَ', 'غَ', 'فَ', 'قَ', 'كَ', 'لَ', 'مَ', 'نَ', 'وَ'],
+      ['اَ  بَ  تَ  ثَ  جَ  حَ  خَ  دَ  ذَ'],
+      ['رَ  زَ  سَ  شَ  صَ  ضَ  طَ  ظَ'],
+      ['عَ  غَ  فَ  قَ  كَ  لَ  مَ  نَ  وَ'],
     ],
   );
 

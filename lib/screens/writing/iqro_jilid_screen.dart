@@ -27,18 +27,17 @@ class IqroJilidScreen extends StatelessWidget {
   static const int _jumlahJilid = 6;
   static const int _jilidTerbuka = 2; // jilid 1..N sudah bisa dibuka
 
-  /// Layar tujuan tiap jilid. Tambahkan jilid baru di sini.
+   /// Layar tujuan tiap jilid. Tambahkan jilid baru di sini.
   Widget? _tujuan(int jilid) {
     switch (jilid) {
       case 1:
         return iqroHalamanScreen(1);
       case 2:
-        return iqroJilid2Screen(1);
+        return iqroJilid2Screen(1); 
       default:
         return null;
     }
   }
-
   Color _warna(int jilid) => jilid == 1 ? _kuning : _pink;
 
   @override

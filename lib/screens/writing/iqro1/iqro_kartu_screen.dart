@@ -124,33 +124,9 @@ class IqroKartu extends StatelessWidget {
           const Divider(height: 1, thickness: 1.5, color: _purple),
         ],
 
-        // Baris contoh (b0, satu balok)
+        // Baris contoh (legend)
         if (adaLegend) ...[
-          _balok(
-            nomorBaris: 0,
-            balok: 1,
-            isi: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final t in d.legend)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        t,
-                        style: GoogleFonts.amiri(
-                          fontSize: 34,
-                          height: 1.5,
-                          fontWeight: _bobotHuruf,
-                          color: _navy,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+          _legend(d),
           const Divider(height: 1, thickness: 1.5, color: _purple),
         ],
 
@@ -158,6 +134,87 @@ class IqroKartu extends StatelessWidget {
         Expanded(child: _kotakBacaan(d)),
       ],
     );
+  }
+
+  // Baris legend: satu balok utuh, atau satu balok per item.
+  Widget _legend(IqroHalaman d) {
+    // Tiap item = satu balok, urutan kanan ke kiri
+    if (d.legendPerBalok) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: SizedBox(
+          height: _tinggiMinBaris,
+          child: Row(
+            children: [
+              for (int i = 0; i < d.legend.length; i++)
+                Expanded(
+                  child: _balok(
+                    nomorBaris: d.nomorBarisLegend,
+                    balok: i + 1,
+                    isi: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          d.legend[i].trim(),
+                          style: GoogleFonts.amiri(
+                            fontSize: 34,
+                            height: 1.5,
+                            fontWeight: _bobotHuruf,
+                            color: _navy,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Satu balok utuh. Nomor -1 = file satu halaman (contoh: h17.mp3).
+    return _balok(
+      nomorBaris: d.legendAudioHalaman ? -1 : d.nomorBarisLegend,
+      balok: 1,
+      isi: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final t in d.legend)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  t,
+                  style: GoogleFonts.amiri(
+                    fontSize: 34,
+                    height: 1.5,
+                    fontWeight: _bobotHuruf,
+                    color: _navy,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Nomor baris audio untuk baris layar ke-r (pemetaan khusus kalau ada,
+  // kalau tidak dihitung otomatis).
+  int _nomorAudio(IqroHalaman d, int r) {
+    if (d.nomorBarisAudio != null && r < d.nomorBarisAudio!.length) {
+      return d.nomorBarisAudio![r];
+    }
+    return d.adaJudul ? r : r + _nomorBarisPertama;
+  }
+
+  int _offsetAudio(IqroHalaman d, int r) {
+    if (d.offsetBalokAudio != null && r < d.offsetBalokAudio!.length) {
+      return d.offsetBalokAudio![r];
+    }
+    return 0;
   }
 
   // Susun semua baris. Baris yang ditutupi kotak tengah digabung menjadi
@@ -188,9 +245,9 @@ class IqroKartu extends StatelessWidget {
         item.add((
           _baris(
             d.baris[r],
-            // Halaman dengan judul: judul = b0, baris tabel pertama = b1.
-            nomorBaris: d.adaJudul ? r : r + _nomorBarisPertama,
-            // Baris judul = satu balok utuh (b0_k1)
+            nomorBaris: _nomorAudio(d, r),
+            offsetBalok: _offsetAudio(d, r),
+            // Baris judul = satu balok utuh
             satuBalok: barisJudul,
             garisBawah: d.tampilkanGaris && r < d.baris.length - 1,
             pakaiPembagi: d.tampilkanGaris &&
@@ -262,7 +319,7 @@ class IqroKartu extends StatelessWidget {
       );
 
   // Blok: beberapa baris yang di tengahnya ada kotak tulisan.
-  // (Belum punya suara per balok.)
+  // Tiap sel kanan/kiri adalah satu balok yang bisa diketuk.
   Widget _blokKotak(
     IqroHalaman d,
     IqroKotakTengah k,
@@ -271,6 +328,7 @@ class IqroKartu extends StatelessWidget {
   }) {
     final dari = k.dariBaris;
 
+    // indeks 0 = sel kanan, indeks 1 = sel kiri
     Widget sisi(int indeks) {
       return Column(
         children: [
@@ -280,9 +338,16 @@ class IqroKartu extends StatelessWidget {
                 decoration: (d.tampilkanGaris && r < sampai)
                     ? _garisBawahDekor()
                     : null,
-                child: _sel(
-                  indeks < d.baris[r].length ? d.baris[r][indeks] : '',
-                ),
+                child: indeks < d.baris[r].length
+                    ? _balok(
+                        nomorBaris: _nomorAudio(d, r),
+                        balok: (_balokDimulaiDariKanan
+                                ? indeks + 1
+                                : 2 - indeks) +
+                            _offsetAudio(d, r),
+                        isi: _sel(d.baris[r][indeks]),
+                      )
+                    : _sel(''),
               ),
             ),
         ],
@@ -381,9 +446,11 @@ class IqroKartu extends StatelessWidget {
 
   // Satu baris bacaan. RTL: sel pertama ada di paling kanan.
   // [satuBalok] = true: seluruh baris menjadi satu balok (balok 1).
+  // [offsetBalok] = tambahan nomor balok (baris yang berbagi nomor audio).
   Widget _baris(
     List<String> sel, {
     required int nomorBaris,
+    required int offsetBalok,
     required bool satuBalok,
     required bool garisBawah,
     required bool pakaiPembagi,
@@ -397,7 +464,7 @@ class IqroKartu extends StatelessWidget {
           textDirection: TextDirection.rtl,
           child: _balok(
             nomorBaris: nomorBaris,
-            balok: 1,
+            balok: 1 + offsetBalok,
             isi: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -481,7 +548,11 @@ class IqroKartu extends StatelessWidget {
           flex: akhir - mulai,
           child: nomor == 0
               ? isi
-              : _balok(nomorBaris: nomorBaris, balok: nomor, isi: isi),
+              : _balok(
+                  nomorBaris: nomorBaris,
+                  balok: nomor + offsetBalok,
+                  isi: isi,
+                ),
         ),
       );
 

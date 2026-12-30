@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../services/api_session.dart';
+import '../../profile/lencana_trigger.dart';
 import '../iqro2/iqro_router_screen.dart';
 import 'iqro_audio.dart';
 import 'iqro_halaman_screen.dart';
@@ -28,7 +29,7 @@ class IqroHalamanView extends StatefulWidget {
     required this.halaman,
     required this.data,
     this.jilid = 1,
-    this.totalHalaman = 31,
+    this.totalHalaman = 30,
   });
 
   @override
@@ -205,6 +206,36 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
     );
   }
 
+  /// Dipanggil setelah halaman ditandai selesai. Kalau ini halaman terakhir
+  /// jilid, tampilkan layar "Lencana Baru!" (sekali saja per jilid).
+  Future<void> _tampilkanLencana() async {
+    if (widget.halaman != widget.totalHalaman) return;
+    if (!mounted) return;
+
+    final jilid1 = widget.jilid == 1;
+
+    _tts.stop();
+    _audio.berhenti();
+
+    final lanjut = await LencanaTrigger.bukaSekali(
+      context: context,
+      kunci: 'iqro${widget.jilid}_lancar',
+      judul: 'Lancar Membaca Iqro ${widget.jilid}',
+      keterangan: jilid1
+          ? 'Kamu sudah menyelesaikan Iqro 1. Lanjut ke Iqro 2 ya!'
+          : 'Kamu sudah menyelesaikan Iqro ${widget.jilid}. Hebat sekali!',
+      teksTombol: jilid1 ? 'Lanjut belajar Iqro 2' : 'Kembali',
+    );
+
+    // Jilid 1: tombol "Lanjut" membuka Jilid 2 halaman 1
+    if (lanjut && jilid1 && mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => iqroJilid2Screen(1)),
+      );
+    }
+  }
+
   Future<void> _tandaiSelesai() async {
     if (_saving) return;
 
@@ -257,6 +288,8 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
             ),
           ),
         );
+
+        await _tampilkanLencana();
       } else {
         setState(() => _saving = false);
         messenger.showSnackBar(

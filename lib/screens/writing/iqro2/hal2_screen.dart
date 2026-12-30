@@ -10,11 +10,13 @@ class Iqro2Screen extends StatelessWidget {
     legend: [],
     // Tidak ada garis vertikal sama sekali (hanya garis antar baris)
     barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6, 7},
+    // Nomor baris audio: baris pertama = b0, baris kedua = b1, dst.
+    nomorBarisAudio: [0, 1, 2, 3, 4, 5, 6, 7],
     baris: [
-      // 0: dua kelompok. Kelompok pertama ada di paling kanan.
+      // 0 (b0): dua kelompok. Kelompok pertama ada di paling kanan.
       ['نَ =  نَـ...', 'نَ بَ = نَبَ'],
-      // 1-7: dua kata, titik pemisah '·', lalu dua kata lagi.
-      // Dibaca dari kanan ke kiri.
+      // 1-7 (b1-b7): dua kata, titik pemisah '·', lalu dua kata lagi.
+      // Dibaca dari kanan ke kiri. Titik tidak punya suara.
       ['نَنَنَ', 'نَتَنَ', '·', 'نَبَبَ', 'بَنَنَ'],
       ['نَبَتَ', 'بَنَتَ', '·', 'تَبَنَ', 'نَتَبَ'],
       ['رَبَنَ', 'بَنَرَ', '·', 'بَذَنَ', 'نَبَذَ'],
@@ -27,7 +29,6 @@ class Iqro2Screen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // jilid: 2 wajib, supaya Berikutnya/Sebelumnya memakai router Jilid 2.
     return const IqroHalamanView(
       jilid: 2,
       halaman: 2,

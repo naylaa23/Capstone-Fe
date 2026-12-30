@@ -12,7 +12,7 @@ class Iqro8Screen extends StatelessWidget {
     barisTanpaPembagi: {7}, // baris ke-7 (paling bawah) tanpa garis tengah
     baris: [
       // Baris judul (urutan baca dari kanan: dal, dzal)
-      ['دَ', 'ذَ'],
+      ['دَ ذَ'],
       // Baris isi: dibaca dari kanan ke kiri
       ['دَ', 'اَ', 'ذَ', 'خَ', 'دَ', 'ذَ'],
       ['اَ', 'حَ', 'دَ', 'جَ', 'حَ', 'ذَ'],

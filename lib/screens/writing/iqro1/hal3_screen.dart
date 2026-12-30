@@ -15,7 +15,7 @@ class Iqro3Screen extends StatelessWidget {
     barisTanpaPembagi: {7},
     baris: [
       // 0: judul
-      ['بَ', 'تَ', 'ثَ'],
+      ['بَ  تَ  ثَ'],
       // 1-6: enam sel, garis vertikal di tengah
       ['ثَ', 'اَ', 'بَ', 'ثَ', 'بَ', 'تَ'],
       ['بَ', 'تَ', 'تَ', 'بَ', 'اَ', 'ثَ'],

@@ -6,20 +6,44 @@ import 'iqro_halaman_screen.dart';
 /// Kartu berbingkai ungu: instruksi, contoh, dan kotak bacaan.
 /// [data] = null berarti isi halaman belum tersedia.
 /// [tebal] = true memakai huruf tebal dan besar (dipakai Jilid 2).
+/// [onTapBalok] dipanggil saat balok diketuk: (nomor baris, nomor balok).
+/// [balokAktif] balok yang sedang aktif, ditandai kotak berwarna.
 class IqroKartu extends StatelessWidget {
   final IqroHalaman? data;
   final bool tebal;
+  final (int, int)? balokAktif;
+  final void Function(int baris, int balok)? onTapBalok;
 
-  const IqroKartu({super.key, required this.data, this.tebal = false});
+  const IqroKartu({
+    super.key,
+    required this.data,
+    this.tebal = false,
+    this.balokAktif,
+    this.onTapBalok,
+  });
 
   static const Color _navy = Color(0xFF2A1B6B);
   static const Color _purple = Color(0xFF6C3FD6);
+
+  /// Warna isi kotak balok yang aktif.
+  static const Color _warnaAktif = Color(0x336C3FD6);
+
+  // ---- SAKLAR PENOMORAN AUDIO ----
+
+  /// true  = balok 1 adalah yang PALING KANAN (urutan baca Arab).
+  /// false = balok 1 adalah yang PALING KIRI.
+  static const bool _balokDimulaiDariKanan = true;
+
+  /// Nomor baris tabel pertama pada nama file audio untuk halaman TANPA
+  /// baris judul. b0 dipakai baris contoh di atas tabel.
+  /// Halaman dengan baris judul (adaJudul): judul = b0 (satu balok utuh),
+  /// baris tabel pertama = b1.
+  static const int _nomorBarisPertama = 1;
 
   // ---- Angka yang boleh diutak-atik ----
   //
   // ATURAN: tinggi minimum baris harus lebih besar dari
   //   ukuran huruf x jarak baris + 2 x ruang atas-bawah
-  // Kalau tidak, huruf akan dikecilkan otomatis supaya muat.
   //   Normal (Jilid 1): 36 x 1.5 + 2 x 10 = 74  -> minimum 76
   //   Tebal  (Jilid 2): 44 x 1.5 + 2 x 10 = 86  -> minimum 88
 
@@ -29,6 +53,18 @@ class IqroKartu extends StatelessWidget {
   double get _ruangAtasBawah => 10;
   FontWeight get _bobotHuruf => tebal ? FontWeight.w700 : FontWeight.w400;
   Color get _latar => tebal ? const Color(0xFFFFFDF3) : Colors.white;
+
+  bool _aktif(int baris, int balok) =>
+      balokAktif != null &&
+      balokAktif!.$1 == baris &&
+      balokAktif!.$2 == balok;
+
+  /// Sel yang isinya hanya titik pemisah (tidak punya suara).
+  bool _titik(String s) {
+    final t = s.trim();
+    return t.isNotEmpty &&
+        t.replaceAll('·', '').replaceAll('•', '').trim().isEmpty;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,27 +124,31 @@ class IqroKartu extends StatelessWidget {
           const Divider(height: 1, thickness: 1.5, color: _purple),
         ],
 
-        // Baris contoh
+        // Baris contoh (b0, satu balok)
         if (adaLegend) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (final t in d.legend)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      t,
-                      style: GoogleFonts.amiri(
-                        fontSize: 34,
-                        height: 1.5,
-                        fontWeight: _bobotHuruf,
-                        color: _navy,
+          _balok(
+            nomorBaris: 0,
+            balok: 1,
+            isi: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final t in d.legend)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        t,
+                        style: GoogleFonts.amiri(
+                          fontSize: 34,
+                          height: 1.5,
+                          fontWeight: _bobotHuruf,
+                          color: _navy,
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           const Divider(height: 1, thickness: 1.5, color: _purple),
@@ -118,6 +158,22 @@ class IqroKartu extends StatelessWidget {
         Expanded(child: _kotakBacaan(d)),
       ],
     );
+  }
+
+  // Nomor baris audio untuk baris layar ke-r (sama dengan aturan di
+  // _kotakBacaan).
+  int _nomorAudio(IqroHalaman d, int r) {
+    if (d.nomorBarisAudio != null && r < d.nomorBarisAudio!.length) {
+      return d.nomorBarisAudio![r];
+    }
+    return d.adaJudul ? r : r + _nomorBarisPertama;
+  }
+
+  int _offsetAudio(IqroHalaman d, int r) {
+    if (d.offsetBalokAudio != null && r < d.offsetBalokAudio!.length) {
+      return d.offsetBalokAudio![r];
+    }
+    return 0;
   }
 
   // Susun semua baris. Baris yang ditutupi kotak tengah digabung menjadi
@@ -143,14 +199,25 @@ class IqroKartu extends StatelessWidget {
         ));
         r = sampai + 1;
       } else {
+        final barisJudul = d.adaJudul && r == 0;
+
+        // Nomor baris audio: pakai pemetaan khusus kalau ada,
+        // kalau tidak dihitung otomatis.
+        final nomorBaris = _nomorAudio(d, r);
+
+        // Tambahan nomor balok (untuk baris yang berbagi satu nomor audio)
+        final offsetBalok = _offsetAudio(d, r);
+
         item.add((
           _baris(
             d.baris[r],
+            nomorBaris: nomorBaris,
+            offsetBalok: offsetBalok,
+            // Baris judul = satu balok utuh (b0_k1)
+            satuBalok: barisJudul,
             garisBawah: d.tampilkanGaris && r < d.baris.length - 1,
-            // Garis vertikal tidak dipakai di baris judul dan di
-            // baris yang didaftarkan di barisTanpaPembagi
             pakaiPembagi: d.tampilkanGaris &&
-                !(d.adaJudul && r == 0) &&
+                !barisJudul &&
                 !d.barisTanpaPembagi.contains(r),
             hurufPerBalok: d.hurufPerBalok,
           ),
@@ -167,7 +234,6 @@ class IqroKartu extends StatelessWidget {
         final tinggiBagi = totalUnit == 0 ? 0.0 : c.maxHeight / totalUnit;
         final muat = tinggiBagi >= _tinggiMinBaris;
 
-        // Layar cukup tinggi: baris dibagi rata mengisi kartu
         if (muat) {
           return Column(
             children: [
@@ -176,8 +242,6 @@ class IqroKartu extends StatelessWidget {
           );
         }
 
-        // Layar kurang tinggi: tiap baris diberi tinggi minimum dan
-        // kartu bisa digulir
         return SingleChildScrollView(
           child: Column(
             children: [
@@ -221,7 +285,7 @@ class IqroKartu extends StatelessWidget {
       );
 
   // Blok: beberapa baris yang di tengahnya ada kotak tulisan.
-  // Tiap baris di data berisi [sel kanan, sel kiri].
+  // Tiap sel kanan/kiri adalah satu balok yang bisa diketuk.
   Widget _blokKotak(
     IqroHalaman d,
     IqroKotakTengah k,
@@ -230,6 +294,7 @@ class IqroKartu extends StatelessWidget {
   }) {
     final dari = k.dariBaris;
 
+    // indeks 0 = sel kanan, indeks 1 = sel kiri
     Widget sisi(int indeks) {
       return Column(
         children: [
@@ -239,9 +304,16 @@ class IqroKartu extends StatelessWidget {
                 decoration: (d.tampilkanGaris && r < sampai)
                     ? _garisBawahDekor()
                     : null,
-                child: _sel(
-                  indeks < d.baris[r].length ? d.baris[r][indeks] : '',
-                ),
+                child: indeks < d.baris[r].length
+                    ? _balok(
+                        nomorBaris: _nomorAudio(d, r),
+                        balok: (_balokDimulaiDariKanan
+                                ? indeks + 1
+                                : 2 - indeks) +
+                            _offsetAudio(d, r),
+                        isi: _sel(d.baris[r][indeks]),
+                      )
+                    : _sel(''),
               ),
             ),
         ],
@@ -254,9 +326,9 @@ class IqroKartu extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: Row(
           children: [
-            Expanded(flex: 5, child: sisi(0)), // kanan
-            Expanded(flex: 4, child: _kotak(k)), // tengah
-            Expanded(flex: 5, child: sisi(1)), // kiri
+            Expanded(flex: 5, child: sisi(0)),
+            Expanded(flex: 4, child: _kotak(k)),
+            Expanded(flex: 5, child: sisi(1)),
           ],
         ),
       ),
@@ -310,13 +382,66 @@ class IqroKartu extends StatelessWidget {
     );
   }
 
+  // Membungkus satu balok supaya bisa diketuk. Saat aktif: kotak ungu
+  // bergaris tepi.
+  Widget _balok({
+    required int nomorBaris,
+    required int balok,
+    required Widget isi,
+  }) {
+    final aktif = _aktif(nomorBaris, balok);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTapBalok == null ? null : () => onTapBalok!(nomorBaris, balok),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        margin: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: aktif ? _warnaAktif : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: aktif ? _purple : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: isi,
+      ),
+    );
+  }
+
   // Satu baris bacaan. RTL: sel pertama ada di paling kanan.
+  // [satuBalok] = true: seluruh baris menjadi satu balok (balok 1).
+  // [offsetBalok] = tambahan nomor balok (baris yang berbagi nomor audio).
   Widget _baris(
     List<String> sel, {
+    required int nomorBaris,
+    required int offsetBalok,
+    required bool satuBalok,
     required bool garisBawah,
     required bool pakaiPembagi,
     required int? hurufPerBalok,
   }) {
+    // Baris judul: semua sel digabung menjadi satu balok utuh.
+    if (satuBalok) {
+      return Container(
+        decoration: garisBawah ? _garisBawahDekor() : null,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: _balok(
+            nomorBaris: nomorBaris,
+            balok: 1 + offsetBalok,
+            isi: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final s in sel) Expanded(child: _sel(s)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final setengah = sel.length ~/ 2;
 
     // Apakah ada garis vertikal sebelum sel ke-i?
@@ -326,18 +451,87 @@ class IqroKartu extends StatelessWidget {
       return i == setengah;
     }
 
+    // Nomor balok dihitung dari KANAN (mulai 1). 0 = titik pemisah.
+    int balokDariKanan(int i) {
+      if (_titik(sel[i])) return 0;
+      if (pakaiPembagi) {
+        if (sel.length < 2) return 1;
+        if (hurufPerBalok != null) return i ~/ hurufPerBalok + 1;
+        return i < setengah ? 1 : 2;
+      }
+      // Tanpa garis vertikal: tiap sel (selain titik) = satu balok
+      var n = 0;
+      for (int j = 0; j <= i; j++) {
+        if (!_titik(sel[j])) n++;
+      }
+      return n;
+    }
+
+    // Jumlah balok di baris ini (titik pemisah tidak dihitung).
+    int jumlahBalok() {
+      if (pakaiPembagi) {
+        if (sel.length < 2) return 1;
+        if (hurufPerBalok != null) return (sel.length / hurufPerBalok).ceil();
+        return 2;
+      }
+      return sel.where((s) => !_titik(s)).length;
+    }
+
+    // Nomor balok sesuai saklar arah penomoran.
+    int balokDari(int i) {
+      final n = balokDariKanan(i);
+      if (n == 0 || _balokDimulaiDariKanan) return n;
+      return jumlahBalok() - n + 1;
+    }
+
+    // Sel-sel yang satu balok digabung supaya kotak aktifnya satu utuh.
+    final segmen = <Widget>[];
+    int mulai = 0;
+    while (mulai < sel.length) {
+      final nomor = balokDari(mulai);
+      int akhir = mulai + 1;
+      if (nomor != 0) {
+        while (akhir < sel.length &&
+            balokDari(akhir) == nomor &&
+            !adaGarisSebelum(akhir)) {
+          akhir++;
+        }
+      }
+
+      if (adaGarisSebelum(mulai)) {
+        segmen.add(Container(width: 2, color: _purple));
+      }
+
+      final isi = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int s = mulai; s < akhir; s++) Expanded(child: _sel(sel[s])),
+        ],
+      );
+
+      segmen.add(
+        Expanded(
+          flex: akhir - mulai,
+          child: nomor == 0
+              ? isi
+              : _balok(
+                  nomorBaris: nomorBaris,
+                  balok: nomor + offsetBalok,
+                  isi: isi,
+                ),
+        ),
+      );
+
+      mulai = akhir;
+    }
+
     return Container(
       decoration: garisBawah ? _garisBawahDekor() : null,
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (int i = 0; i < sel.length; i++) ...[
-              if (adaGarisSebelum(i)) Container(width: 2, color: _purple),
-              Expanded(child: _sel(sel[i])),
-            ],
-          ],
+          children: segmen,
         ),
       ),
     );

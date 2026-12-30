@@ -11,11 +11,17 @@ class Iqro13Screen extends StatelessWidget {
     // Tidak ada garis vertikal sama sekali (hanya garis antar baris)
     barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6, 7},
 
+    // Baris layar 1 = b0 (k1)
+    // Baris layar 2 = b0 (k2, k3) -> offset balok 1
+    // Baris layar 3 = b1, baris 4 = b2, dst.
+    nomorBarisAudio: [0, 0, 1, 2, 3, 4, 5, 6],
+    offsetBalokAudio: [0, 1, 0, 0, 0, 0, 0, 0],
+
     baris: [
       // 0: satu sel di tengah.
       ['نَ هَ رَ = نَهَرَ'],
-      // 1: satu sel, dua contoh dipisah titik. Contoh pertama di kanan.
-      ['شَ هَ دَ = شَهَدَ  ·  هَ لَ كَ = هَلَكَ'],
+      // 1: dua blok. Contoh pertama di kanan.
+      ['شَ هَ دَ = شَهَدَ', 'هَ لَ كَ = هَلَكَ'],
       // 2-7: empat sel per baris. Kanan -> kiri.
       ['رَهَقَ', 'كَهَنَ', 'سَهَيَ', 'لَالَفَ'],
       ['ضَهَشَ', 'كَهَلَ', 'هَيَمَ', 'لَاخَذَ'],

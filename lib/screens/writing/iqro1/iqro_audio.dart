@@ -18,7 +18,10 @@ class IqroAudio {
     required int baris,
     required int balok,
   }) {
-    final nama = 'h${halaman}_b${baris}_k$balok.mp3';
+    // baris negatif = baris legend yang memakai satu file halaman,
+    // contoh: h17.mp3 (tanpa _b.._k..)
+    final nama =
+        baris < 0 ? 'h$halaman.mp3' : 'h${halaman}_b${baris}_k$balok.mp3';
     final folder = _folderPerHalaman ? 'halaman-$halaman/' : '';
     return 'audio/iqro$jilid/$folder$nama';
   }

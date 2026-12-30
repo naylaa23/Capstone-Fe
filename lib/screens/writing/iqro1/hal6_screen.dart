@@ -12,7 +12,7 @@ class Iqro6Screen extends StatelessWidget {
     barisTanpaPembagi: {7}, // baris ke-7 (paling bawah) tanpa garis tengah
     baris: [
       // Baris judul (urutan baca dari kanan: ja, ha, kha)
-      ['جَ', 'حَ', 'خَ'],
+      ['جَ  حَ  خَ'],
       // Baris isi: dibaca dari kanan ke kiri
       ['حَ', 'اَ', 'خَ', 'جَ', 'اَ', 'خَ'],
       ['ثَ', 'اَ', 'خَ', 'خَ', 'تَ', 'جَ'],
@@ -22,7 +22,7 @@ class Iqro6Screen extends StatelessWidget {
       ['اَ', 'خَ', 'خَ', 'جَ', 'حَ', 'خَ'],
       // 7: satu sel = satu balok utuh (audio h6_b7_k1).
       // Spasi di antara huruf mengatur jarak antar huruf.
-      [' اَ  بَ  تَ  ثَ  جَ  حَ  خَ '],
+      ['اَ  بَ  تَ  ثَ  حَ  جَ  خَ  خَ'],
     ],
   );
 

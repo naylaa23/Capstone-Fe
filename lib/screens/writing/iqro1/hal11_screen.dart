@@ -22,7 +22,7 @@ class Iqro11Screen extends StatelessWidget {
       ['سَ', 'خَ', 'ذَ', 'زَ', 'حَ', 'دَ'],
       ['سَ', 'جَ', 'ثَ', 'اَ', 'بَ', 'تَ'],
       // 7: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['ثَ', 'جَ', 'حَ', 'خَ', 'دَ', 'ذَ', 'رَ', 'زَ', 'سَ'],
+      ['ثَ  جَ  حَ  خَ  دَ  ذَ  رَ  زَ  سَ'],
     ],
   );
 

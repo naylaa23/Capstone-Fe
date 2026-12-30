@@ -34,7 +34,6 @@ class ProfilScreenState extends State<ProfilScreen> {
   static const Color _green = Color(0xFF3CCB7F);
   static const Color _red = Color(0xFFE5195A);
   static const Color _divider = Color(0xFFF1EBDD);
-  static const Color _abuTeks = Color(0xFF7A7595); // DIUBAH
 
   // Path avatar bawaan, harus sama dengan salah satu di daftarAvatar
   static const String _avatarDefault = 'assets/avatars/burung hantu.svg';
@@ -48,8 +47,8 @@ class ProfilScreenState extends State<ProfilScreen> {
   int _halamanIqro = 0;
   int _levelKuis = 0;
   List _previewBadges = [];
-  int _lencanaDidapat = 0; // DIUBAH
-  int _lencanaTotal = 7; // DIUBAH
+  int _lencanaDidapat = 0;
+  int _lencanaTotal = 7;
 
   String _avatarAsset = _avatarDefault;
   String? _fotoPath;
@@ -119,7 +118,7 @@ class ProfilScreenState extends State<ProfilScreen> {
         final String serverName = data['fullName']?.toString() ?? _nama;
         final String serverEmail = data['email']?.toString() ?? _email;
 
-        // DIUBAH: jumlah lencana untuk tulisan "2/7". Pakai angka dari server
+        // Jumlah lencana untuk tulisan "2/7". Pakai angka dari server
         // kalau ada (unlockedBadgeCount dan totalBadgeCount). Kalau belum ada,
         // dihitung dari lencana preview dan total 7.
         final int didapatPreview =
@@ -469,26 +468,26 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  // DIUBAH: ada hitungan lencana ("2/7") di sebelah judul
+  // Baris "Lencana 2/7 ........ Lihat semua >"
   Widget _buildLencanaHeader() {
     return Row(
       children: [
         const Text(
           'Lencana',
           style: TextStyle(
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: FontWeight.w800,
             color: _navy,
           ),
         ),
         if (!_loading) ...[
-          const SizedBox(width: 8),
+          const SizedBox(width: 14),
           Text(
             '$_lencanaDidapat/$_lencanaTotal',
             style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: _abuTeks,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF6C56B8),
             ),
           ),
         ],
@@ -504,12 +503,13 @@ class ProfilScreenState extends State<ProfilScreen> {
               Text(
                 'Lihat semua',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: _purpleDark,
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, size: 18, color: _purpleDark),
+              SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded, size: 22, color: _purpleDark),
             ],
           ),
         ),
@@ -518,7 +518,7 @@ class ProfilScreenState extends State<ProfilScreen> {
   }
 
   Widget _buildBadges() {
-    // DIUBAH: judul cadangan disamakan dengan desain
+    // Judul cadangan disamakan dengan desain
     final List badgeItems = _previewBadges.isNotEmpty
         ? _previewBadges
         : [
@@ -549,7 +549,7 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  // DIUBAH: warna dan ikon disamakan dengan layar Lencana
+  // Warna dan ikon disamakan dengan layar Lencana
   // (lihat _styleByCode di lencana_screen.dart)
   _GayaLencana _gayaLencana(String code) {
     final String c = code.toUpperCase();
@@ -618,10 +618,27 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
+  // Judul lencana mengikuti desain, apa pun judul dari server.
+  String _judulDesain(String code, String cadangan) {
+    final String c = code.toUpperCase();
+
+    if (c == 'PEMBACA_PEMULA' || (c.contains('IQRO') && c.contains('1'))) {
+      return 'Lancar Membaca Iqro 1';
+    }
+    if (c.contains('IQRO') && c.contains('2')) return 'Lancar Membaca Iqro 2';
+    if (c.contains('TULIS')) return 'Tulisan Rapi';
+    if (c.contains('AWAL')) return 'Ahli Huruf Awal';
+    if (c.contains('TENGAH')) return 'Ahli Huruf Tengah';
+    if (c.contains('AKHIR')) return 'Ahli Huruf Akhir';
+    if (c.contains('MENYAMBUNG')) return 'Ahli Menyambung';
+    return cadangan;
+  }
+
   Widget _buildDynamicBadgeCard(Map badge) {
     final bool unlocked = badge['unlocked'] == true;
     final String code = badge['code']?.toString() ?? '';
-    final String title = badge['title']?.toString() ?? 'Lencana';
+    final String title =
+        _judulDesain(code, badge['title']?.toString() ?? 'Lencana');
 
     if (!unlocked) {
       return _badgeCard(
@@ -644,7 +661,7 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  // DIUBAH: kartu setinggi 80, ikon dalam lingkaran, judul boleh 2 baris
+  // Kartu setinggi 92, ikon dalam lingkaran, judul boleh 2 baris
   Widget _badgeCard({
     required IconData icon,
     required Color bg,
@@ -654,24 +671,24 @@ class ProfilScreenState extends State<ProfilScreen> {
     bool terkunci = false,
   }) {
     return Container(
-      height: 80,
-      padding: const EdgeInsets.fromLTRB(6, 12, 6, 6),
+      height: 92,
+      padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               color: iconBg,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 17, color: iconColor),
+            child: Icon(icon, size: 18, color: iconColor),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Expanded(
             child: Center(
               child: Text(
@@ -680,10 +697,10 @@ class ProfilScreenState extends State<ProfilScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: 10.5,
                   height: 1.2,
                   fontWeight: FontWeight.w800,
-                  color: terkunci ? const Color(0xFF7A72A6) : _navy,
+                  color: terkunci ? const Color(0xFF6B5FA8) : _navy,
                 ),
               ),
             ),
@@ -811,7 +828,7 @@ class ProfilScreenState extends State<ProfilScreen> {
   }
 }
 
-// DIUBAH: gaya satu lencana (ikon + warna kartu + warna lingkaran ikon)
+// Gaya satu lencana (ikon + warna kartu + warna lingkaran ikon)
 class _GayaLencana {
   final IconData ikon;
   final Color bg;

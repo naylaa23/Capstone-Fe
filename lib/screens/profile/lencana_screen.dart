@@ -5,7 +5,87 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/api_session.dart';
 
-/// Satu lencana. [progres] (0.0 - 1.0) dipakai kalau belum didapat.
+/// Daftar lencana tetap (isi mengikuti desain). Server hanya mengisi
+/// status didapat dan progres.
+class _Katalog {
+  final String kunciGaya; // dipakai untuk memilih ikon dan warna
+  final String judul;
+  final String keterangan;
+  final double targetBawaan;
+
+  /// Kunci LencanaTrigger. Kalau layar "Lencana Baru!" sudah pernah tampil
+  /// untuk kunci ini, lencana dianggap didapat.
+  final String? kunciLokal;
+
+  /// Mencocokkan code lencana dari server (sudah huruf besar).
+  final bool Function(String c) cocok;
+
+  _Katalog({
+    required this.kunciGaya,
+    required this.judul,
+    required this.keterangan,
+    required this.targetBawaan,
+    required this.cocok,
+    this.kunciLokal,
+  });
+}
+
+final List<_Katalog> _katalog = [
+  _Katalog(
+    kunciGaya: 'PEMBACA_PEMULA',
+    judul: 'Lancar Membaca Iqro 1',
+    keterangan: 'Selesaikan Iqro 1',
+    targetBawaan: 1,
+    kunciLokal: 'iqro1_lancar',
+    cocok: (c) =>
+        c == 'PEMBACA_PEMULA' || (c.contains('IQRO') && c.contains('1')),
+  ),
+  _Katalog(
+    kunciGaya: 'IQRO_2',
+    judul: 'Lancar Membaca Iqro 2',
+    keterangan: 'Selesaikan Iqro 2',
+    targetBawaan: 1,
+    kunciLokal: 'iqro2_lancar',
+    cocok: (c) => c.contains('IQRO') && c.contains('2'),
+  ),
+  _Katalog(
+    kunciGaya: 'TULISAN_RAPI',
+    judul: 'Tulisan Rapi',
+    keterangan: 'Dapat bintang 3',
+    targetBawaan: 1,
+    cocok: (c) => c.contains('TULIS'),
+  ),
+  _Katalog(
+    kunciGaya: 'AHLI_HURUF_AWAL',
+    judul: 'Ahli Huruf Awal',
+    keterangan: 'Kuis level 1–3',
+    targetBawaan: 3,
+    cocok: (c) => c.contains('AWAL'),
+  ),
+  _Katalog(
+    kunciGaya: 'AHLI_HURUF_TENGAH',
+    judul: 'Ahli Huruf Tengah',
+    keterangan: 'Kuis level 4–6',
+    targetBawaan: 3,
+    cocok: (c) => c.contains('TENGAH'),
+  ),
+  _Katalog(
+    kunciGaya: 'AHLI_HURUF_AKHIR',
+    judul: 'Ahli Huruf Akhir',
+    keterangan: 'Kuis level 7–8',
+    targetBawaan: 2,
+    cocok: (c) => c.contains('AKHIR'),
+  ),
+  _Katalog(
+    kunciGaya: 'AHLI_MENYAMBUNG',
+    judul: 'Ahli Menyambung',
+    keterangan: 'Kuis level 9–10',
+    targetBawaan: 2,
+    cocok: (c) => c.contains('MENYAMBUNG'),
+  ),
+];
+
+/// Satu lencana yang siap ditampilkan.
 class _Lencana {
   final String code;
   final String judul;
@@ -29,26 +109,31 @@ class _Lencana {
     this.labelStatus = '',
   });
 
-  factory _Lencana.fromJson(Map<String, dynamic> json) {
-    final String code = json['code']?.toString() ?? '';
-    final bool unlocked = json['unlocked'] == true;
-    final double current = (json['current'] as num?)?.toDouble() ?? 0.0;
-    final double target = (json['target'] as num?)?.toDouble() ?? 1.0;
-    final double ratio =
-        target > 0 ? (current / target).clamp(0.0, 1.0).toDouble() : 0.0;
+  /// Gabungkan satu entri katalog dengan data server (boleh null).
+  factory _Lencana.dari(
+    _Katalog k,
+    Map<String, dynamic>? server,
+    bool didapatLokal,
+  ) {
+    final bool didapat = (server?['unlocked'] == true) || didapatLokal;
 
-    final _BadgeStyle style = _styleByCode(code, unlocked);
+    final double current = (server?['current'] as num?)?.toDouble() ?? 0.0;
+    double target = (server?['target'] as num?)?.toDouble() ?? 0.0;
+    if (target <= 0) target = k.targetBawaan;
+
+    final double ratio = (current / target).clamp(0.0, 1.0).toDouble();
+    final _BadgeStyle style = _styleByCode(k.kunciGaya, didapat);
 
     return _Lencana(
-      code: code,
-      judul: json['title']?.toString() ?? 'Lencana',
-      keterangan: json['description']?.toString() ?? '',
+      code: k.kunciGaya,
+      judul: k.judul,
+      keterangan: k.keterangan,
       ikon: style.ikon,
       warnaKartu: style.warnaKartu,
       warnaIkon: style.warnaIkon,
-      didapat: unlocked,
+      didapat: didapat,
       progres: ratio,
-      labelStatus: _labelStatus(code, current, target, ratio),
+      labelStatus: _labelStatus(k.kunciGaya, current, target, ratio),
     );
   }
 
@@ -187,10 +272,10 @@ class _LencanaScreenState extends State<LencanaScreen> {
   static const String _baseUrl = 'http://localhost:3000/api';
 
   List<_Lencana> _daftar = [];
-  int _unlockedCount = 0;
-  int _totalCount = 7;
   bool _loading = true;
-  String? _errorMsg;
+
+  int get _unlockedCount => _daftar.where((l) => l.didapat).length;
+  int get _totalCount => _katalog.length;
 
   @override
   void initState() {
@@ -199,13 +284,13 @@ class _LencanaScreenState extends State<LencanaScreen> {
   }
 
   Future<void> _fetchBadges() async {
-    setState(() {
-      _loading = true;
-      _errorMsg = null;
-    });
+    setState(() => _loading = true);
+
+    final prefs = await SharedPreferences.getInstance();
+    List<dynamic> items = [];
+    String? galat;
 
     try {
-      final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('access_token') ?? ApiSession.accessToken;
 
       final response = await http.get(
@@ -217,32 +302,44 @@ class _LencanaScreenState extends State<LencanaScreen> {
         },
       );
 
-      if (!mounted) return;
-
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body);
-        final List<dynamic> rawItems = data['items'] ?? [];
-
-        setState(() {
-          _unlockedCount = (data['unlockedCount'] as num?)?.toInt() ?? 0;
-          _totalCount = (data['totalCount'] as num?)?.toInt() ?? rawItems.length;
-          _daftar = rawItems
-              .map((item) => _Lencana.fromJson(item as Map<String, dynamic>))
-              .toList();
-          _loading = false;
-        });
+        items = (data['items'] as List?) ?? [];
       } else {
-        setState(() {
-          _errorMsg = 'Gagal memuat lencana (${response.statusCode})';
-          _loading = false;
-        });
+        galat = 'Gagal memuat status lencana (${response.statusCode})';
       }
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMsg = 'Tidak dapat terhubung ke server: $e';
-        _loading = false;
-      });
+      galat = 'Tidak dapat terhubung ke server';
+      debugPrint('ERROR _fetchBadges: $e');
+    }
+
+    if (!mounted) return;
+
+    final daftar = <_Lencana>[];
+    for (final k in _katalog) {
+      Map<String, dynamic>? server;
+      for (final item in items) {
+        if (item is! Map) continue;
+        final code = item['code']?.toString().toUpperCase() ?? '';
+        if (k.cocok(code)) {
+          server = Map<String, dynamic>.from(item);
+          break;
+        }
+      }
+
+      final bool lokal = k.kunciLokal != null &&
+          (prefs.getBool('lencana_sudah_tampil_${k.kunciLokal}') ?? false);
+
+      daftar.add(_Lencana.dari(k, server, lokal));
+    }
+
+    setState(() {
+      _daftar = daftar;
+      _loading = false;
+    });
+
+    if (galat != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(galat)));
     }
   }
 
@@ -314,33 +411,6 @@ class _LencanaScreenState extends State<LencanaScreen> {
     if (_loading) {
       return const Center(
         child: CircularProgressIndicator(color: LencanaScreen._navy),
-      );
-    }
-
-    if (_errorMsg != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _errorMsg!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                color: LencanaScreen._abuTeks,
-              ),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: _fetchBadges,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: LencanaScreen._navy,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Coba Lagi'),
-            ),
-          ],
-        ),
       );
     }
 

@@ -11,6 +11,12 @@ class Iqro14Screen extends StatelessWidget {
     legend: [],
     // Tidak ada garis vertikal sama sekali (hanya garis antar baris)
     barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6, 7},
+
+    // Baris layar 1 dan 2 = b0 (k1..k9 berlanjut)
+    // Baris layar 3 = b1, baris 4 = b2, dst.
+    nomorBarisAudio: [0, 0, 1, 2, 3, 4, 5, 6],
+    offsetBalokAudio: [0, 2, 0, 0, 0, 0, 0, 0],
+
     // Baris 0: sel ke-1 (kiri) adalah teks Latin
     selLatin: {
       0: {1},

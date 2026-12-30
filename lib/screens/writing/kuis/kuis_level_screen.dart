@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../services/api_session.dart';
+import '../../profile/lencana_trigger.dart';
 import 'kuis_intro_screen.dart';
 import 'kuis_selesai_dialog.dart';
 
@@ -177,7 +178,18 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
 
     if (aksi == KuisSelesaiAksi.mainLagi) {
       await _onLevelTap(1);
+      return;
     }
+
+    // Lencana muncul sekali setelah semua level kuis selesai
+    await LencanaTrigger.bukaSekali(
+      context: context,
+      kunci: 'kuis_selesai',
+      judul: 'Juara Kuis Huruf',
+      keterangan: 'Kamu sudah menyelesaikan semua level kuis. Hebat sekali!',
+      ikon: Icons.emoji_events_rounded,
+      teksTombol: 'Lanjut',
+    );
   }
 
   @override

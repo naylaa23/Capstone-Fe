@@ -19,10 +19,10 @@ class Iqro29Screen extends StatelessWidget {
       ['قَاخَ', 'خَاغَ', 'كَاقَ', 'تَاطَ'],
       ['يَازَ', 'زَاجَ', 'زَاذَ', 'ذَاظَ'],
       ['ظَاضَ', 'ضَاظَ', 'ظَظَضَ', 'ظَاضَ'],
-      // 5: satu sel, dipisah spasi dan titik dua
-      ['اَ  عَا  هَا  حَا  خَا  قَا  غَا  ..  غٰى'],
-      // 6: satu sel dengan titik pemisah
-      ['بَهَسَ  سَمَ  سَجَ  •  مَكَ  صَبَارَا'],
+      // 5: delapan balok (tiap kata satu balok), titik tanpa suara
+      ['اَ', 'عَا', 'هَا', 'حَا', 'خَا', 'قَا', 'غَا', '•', 'غٰى'],
+      // 6: lima balok (tiap kata satu balok), titik tanpa suara
+      ['بَهَسَ', 'سَمَ', 'سَجَ', '•', 'مَكَ', 'صَبَارَا'],
     ],
   );
 
