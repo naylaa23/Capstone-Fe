@@ -37,6 +37,25 @@ class IqroHalaman {
   /// Kotak peringatan di tengah beberapa baris. Null = tidak ada.
   final IqroKotakTengah? kotakTengah;
 
+  /// Opsional: nomor baris pada nama file audio untuk tiap baris di [baris].
+  /// Contoh: [0, 0, 1, 2] = baris 0 dan 1 memakai b0, baris 2 memakai b1.
+  /// Kalau null, nomor dihitung otomatis.
+  final List<int>? nomorBarisAudio;
+
+  /// Opsional: tambahan nomor balok per baris, untuk baris yang berbagi
+  /// satu nomor audio. Contoh: [0, 2, 0] = baris 1 memakai k3, k4.
+  final List<int>? offsetBalokAudio;
+
+  /// true = baris legend memutar satu file halaman (contoh: h17.mp3),
+  /// bukan h17_b0_k1.mp3.
+  final bool legendAudioHalaman;
+
+  /// true = tiap item di [legend] menjadi satu balok sendiri (kanan ke kiri).
+  final bool legendPerBalok;
+
+  /// Nomor baris audio untuk legend. Default 0 (b0).
+  final int nomorBarisLegend;
+
   const IqroHalaman({
     required this.instruksi,
     required this.legend,
@@ -51,5 +70,10 @@ class IqroHalaman {
     this.ukuranFontBaris = const {},
     this.instruksiBawah = '',
     this.kotakTengah,
+    this.nomorBarisAudio,
+    this.offsetBalokAudio,
+    this.legendAudioHalaman = false,
+    this.legendPerBalok = false,
+    this.nomorBarisLegend = 0,
   });
 }

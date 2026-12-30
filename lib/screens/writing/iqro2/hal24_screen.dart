@@ -10,6 +10,11 @@ class Iqro24Screen extends StatelessWidget {
     legend: [],
     // Tidak ada garis vertikal, hanya garis antar baris
     barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6, 7},
+
+    // Baris layar 1 = b0, baris 2 = b1, ... baris 8 = b7
+    nomorBarisAudio: [0, 1, 2, 3, 4, 5, 6, 7],
+    offsetBalokAudio: [0, 0, 0, 0, 0, 0, 0, 0],
+
     // Urutan tiap baris: kanan -> kiri.
     // Tiap baris: tiga kata, dipisah titik '·' di antaranya.
     baris: [

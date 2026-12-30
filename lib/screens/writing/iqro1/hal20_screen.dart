@@ -22,11 +22,11 @@ class Iqro20Screen extends StatelessWidget {
       ['حَ', 'ذَ', 'خَ', 'قَ', 'فَ', 'صَ', 'عَ', 'قَ', 'دَ'],
       ['ضَ', 'غَ', 'طَ', 'شَ', 'فَ', 'عَ', 'زَ', 'قَ', 'قَ'],
       // 5: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['اَ', 'بَ', 'تَ', 'ثَ', 'جَ', 'حَ', 'خَ', 'دَ', 'ذَ'],
-      // 6: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['رَ', 'زَ', 'سَ', 'شَ', 'صَ', 'ضَ'],
-      // 7: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['طَ', 'ظَ', 'عَ', 'غَ', 'فَ', 'قَ'],
+      ['اَ  بَ  تَ  ثَ  جَ  حَ  خَ  دَ  ذَ'],
+      // 6: deretan huruf berurutan, satu blok (satu sel)
+      ['رَ  زَ  سَ  شَ  صَ  ضَ'],
+      // 7: deretan huruf berurutan, satu blok (satu sel)
+      ['طَ  ظَ  عَ  غَ  فَ  قَ'],
     ],
   );
 

@@ -9,18 +9,21 @@ class Iqro17Screen extends StatelessWidget {
     instruksi: 'Disiplin PANJANG PENDEK adalah\n'
         'MUTLAK dan PASTI\n'
         'Maka ........ hati-hatilah !',
-    // Satu string saja supaya urutannya otomatis benar (kanan ke kiri):
-    // ث paling kanan, ض paling kiri.
-    legend: ['ثَ شَ ضَ اَع اَح هَ قَ خَ غَ ذَ ظَ'],
+    // Satu blok utuh, audio = h17_b1_k1.mp3 (12 detik)
+    legend: [' ثَ شَ اَعَ اَحَ هَ قَ خَ غَ ذَ ظَ ضَ '],
+    nomorBarisLegend: 1,
     // Tidak ada garis vertikal, hanya garis antar baris
     barisTanpaPembagi: {0, 1, 2, 3, 4, 5},
-    // Urutan tiap baris: kanan -> kiri
+
+    // Baris 2 = b2, baris 3 = b3, dst.
+    nomorBarisAudio: [2, 3, 4, 5, 6, 7],
+    offsetBalokAudio: [0, 0, 0, 0, 0, 0],
+
     baris: [
       ['عَقَدَا', 'كَسَبَا', 'خَتَمَا', 'صَمَدَا'],
       ['بَعَثَا', 'غَفَلَا', 'خَلَفَا', 'جَبَلَا'],
       ['خَاطَبَا', 'مَالَهَا', 'بَايَنَا', 'كَاسَبَا'],
       ['خَالَطَ', 'عَاظَمَا', 'نَاشَرَا', 'عَارَضَا'],
-      // 4-5: tiga sel
       ['لَاعَزَ', 'لَاشَرَ', 'لَامَنَ'],
       ['صَدَقَاتَكَ', 'اَمَانَتَهَا', 'فَامَاتَهَا'],
     ],

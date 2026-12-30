@@ -10,6 +10,11 @@ class Iqro21Screen extends StatelessWidget {
     legend: [],
     // Tidak ada garis vertikal, hanya garis antar baris
     barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6, 7},
+
+    // Baris layar 1 = b0 (k1, k2), baris 2 = b1, ... baris 8 = b7
+    nomorBarisAudio: [0, 1, 2, 3, 4, 5, 6, 7],
+    offsetBalokAudio: [0, 0, 0, 0, 0, 0, 0, 0],
+
     // Urutan tiap baris: kanan -> kiri
     baris: [
       // 0: dua contoh di atas (kanan dan kiri)
@@ -21,7 +26,7 @@ class Iqro21Screen extends StatelessWidget {
       ['جَامَعَ', 'خَاطَبَ', 'وَكَانَا', 'تَلٰهَا'],
       ['يَدَانَا', 'شَرَابَا', 'طَحٰهَا', 'بَنٰهَا'],
       ['وَذَاتَ', 'مَقَامَ', 'اَلَافَ', 'مَابَ'],
-      // 7: tiga sel, dua titik pemisah di dalam satu sel
+      // 7: satu sel, dua titik pemisah di dalam satu sel
       ['سَمٰوَاتَ  •  وَخَطَأً  •  صَلَاتَهَا'],
     ],
   );

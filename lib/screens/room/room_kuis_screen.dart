@@ -72,10 +72,12 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
   List _top3 = [];
   List _others = [];
   _RankItem? _me;
+  bool _meTerlihatMinggu = false; // kamu sudah ada di podium atau daftar
 
   int _jumlahPemain = 0;
   List _semuaWaktu = [];
   _RankItem? _meSemua;
+  bool _meTerlihatSemua = false; // kamu sudah ada di daftar "Semua waktu"
 
   @override
   void initState() {
@@ -92,6 +94,22 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return '?';
     return trimmed[0].toUpperCase();
+  }
+
+  /// True kalau pengguna saat ini sudah tampil di [daftar]
+  /// (supaya baris "peringkatmu" di bawah tidak dobel).
+  bool _adaDiDaftar(List daftar, Map? me) {
+    if (me == null) return false;
+    for (final e in daftar) {
+      final Map m = e as Map;
+      if (m['isCurrentUser'] == true) return true;
+      if (m['rank'] != null &&
+          m['rank'] == me['rank'] &&
+          m['fullName'] == me['fullName']) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future _requestPeriod(
@@ -224,8 +242,10 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
         _top3 = parsedTop3;
         _others = parsedOthers;
         _me = parsedWeeklyMe;
+        _meTerlihatMinggu = _adaDiDaftar(weeklyList, weeklyMeMap);
         _semuaWaktu = parsedAll;
         _meSemua = parsedAllMe;
+        _meTerlihatSemua = _adaDiDaftar(allList, allMeMap);
         _jumlahPemain =
             (allJson['totalPlayers'] as num?)?.toInt() ?? parsedAll.length;
         _loading = false;
@@ -233,7 +253,7 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMsg = 'Gagal memuat Room Kuis: $e';
+        _errorMsg = 'Gagal memuat Room Peringkat: $e';
         _loading = false;
       });
     }
@@ -254,7 +274,7 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Room Kuis',
+                  'Room Peringkat',
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
@@ -286,13 +306,14 @@ class _RoomKuisScreenState extends State<RoomKuisScreen> {
                     const SizedBox(height: 16),
                     _buildList(),
                   ],
-                  if (_me != null) ...[
+                  // Baris "peringkatmu" hanya kalau kamu belum terlihat di atas
+                  if (_me != null && !_meTerlihatMinggu) ...[
                     const SizedBox(height: 14),
                     _buildMyRank(),
                   ],
                 ] else ...[
                   _buildListSemua(),
-                  if (_meSemua != null) ...[
+                  if (_meSemua != null && !_meTerlihatSemua) ...[
                     const SizedBox(height: 14),
                     _buildMyRankSemua(),
                   ],

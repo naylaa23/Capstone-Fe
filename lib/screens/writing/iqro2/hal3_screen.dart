@@ -10,6 +10,7 @@ class Iqro3Screen extends StatelessWidget {
     legend: [],
     // Tidak ada garis vertikal sama sekali (hanya garis antar baris)
     barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6, 7},
+    nomorBarisAudio: [0, 1, 2, 3, 4, 5, 6, 7],
     baris: [
       // 0: dua kelompok. Kelompok pertama ada di paling kanan.
       ['يَ = يَـ...', 'يَ تَ = يَتَ'],

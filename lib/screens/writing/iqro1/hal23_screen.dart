@@ -10,22 +10,23 @@ class Iqro23Screen extends StatelessWidget {
     legend: [],
     adaJudul: true, // baris pertama = judul, tanpa garis tengah
     hurufPerBalok: 3,
-    // Tiga baris terakhir (deretan huruf berurutan) tanpa garis tengah
+    // Tiga baris terakhir (satu blok per baris) tanpa garis vertikal
     barisTanpaPembagi: {5, 6, 7},
     baris: [
       // 0: baris judul
       ['مَ'],
-      // 1-4: baris isi dengan garis tengah, dibaca dari kanan ke kiri
+      // 1-4: 9 huruf = 3 balok x 3 huruf.
+      // Dibaca dari kanan ke kiri: balok kanan, tengah, kiri.
       ['غَ', 'مَ', 'ضَ', 'لَ', 'مَ', 'سَ', 'جَ', 'مَ', 'عَ'],
-      ['فَ', 'رَ', 'ضَ', 'مَ', 'رَ', 'خَ', 'لَ', 'مَ', 'طَ'],
-      ['صَ', 'مَ', 'دَ', 'ثَ', 'ظَ', 'ذَ', 'مَ', 'زَ', 'قَ'],
+      ['فَ', 'رَ', 'ضَ', 'كَ', 'رَ', 'مَ', 'خَ', 'لَ', 'طَ'],
+      ['صَ', 'مَ', 'دَ', 'ظَ', 'تَ', 'ذَ', 'مَ', 'زَ', 'قَ'],
       ['شَ', 'مَ', 'لَ', 'فَ', 'كَ', 'حَ', 'غَ', 'مَ', 'مَ'],
-      // 5: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['اَ', 'بَ', 'تَ', 'ثَ', 'جَ', 'حَ', 'خَ', 'دَ', 'ذَ'],
-      // 6: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['رَ', 'زَ', 'سَ', 'شَ', 'صَ', 'ضَ', 'طَ', 'ظَ'],
-      // 7: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['عَ', 'غَ', 'فَ', 'قَ', 'كَ', 'لَ', 'مَ'],
+      // 5: deretan huruf berurutan, satu blok (dua spasi)
+      ['اَ  بَ  تَ  ثَ  جَ  حَ  خَ  دَ  ذَ'],
+      // 6: deretan huruf berurutan, satu blok (dua spasi)
+      ['رَ  زَ  سَ  شَ  صَ  ضَ  طَ  ظَ'],
+      // 7: deretan huruf berurutan, satu blok (dua spasi)
+      ['عَ  غَ  فَ  قَ  كَ  لَ  مَ'],
     ],
   );
 

@@ -10,7 +10,11 @@ class Iqro7Screen extends StatelessWidget {
         'Jika bacaan sering dipanjang-panjangkan karena berfikir membacanya putus-putus saja !',
     legend: [],
     // Tidak ada garis vertikal sama sekali (hanya garis antar baris)
-    barisTanpaPembagi: {0, 1, 2, 3, 4, 5,6,7},
+    barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6},
+
+    // Baris layar 1 = b1, baris 2 = b2, ... baris 7 = b7
+    nomorBarisAudio: [1, 2, 3, 4, 5, 6, 7],
+    offsetBalokAudio: [0, 0, 0, 0, 0, 0, 0],
 
     baris: [
       // Bagian atas (3 baris, 4 kata per baris).

@@ -11,19 +11,24 @@ class Iqro6Screen extends StatelessWidget {
     // Tidak ada garis vertikal sama sekali (hanya garis antar baris)
     barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6, 7},
 
+    // Baris layar 1 = b0 (k1, k2)
+    // Baris layar 2 = b0 (k3)  -> offset balok 2
+    // Baris layar 3 = b1, baris 4 = b2, dst.
+    nomorBarisAudio: [0, 0, 1, 2, 3, 4, 5, 6],
+    offsetBalokAudio: [0, 2, 0, 0, 0, 0, 0, 0],
+
     baris: [
       // 0: dua contoh penyambungan. Sel pertama = bagian kanan.
       ['عَ دَ = عَدَ', 'بَ عَ = بَعَ'],
       // 1: satu sel di tengah.
       ['بَ عَ دَ = بَعَدَ'],
-      // 2-7: tiap baris dua sel, tiap sel dua kata.
-      // Sel pertama = bagian kanan, sel kedua = bagian kiri.
-      ['رَعَتَ  تَعَرَ', '·', 'عَتَرَ  رَتَعَ'],
-      ['عَبَصَ  صَعَبَ','·', 'يَغَضَ  غَيَضَ'],
-      ['حَذَرَ  جَعَلَ', '·','شَطَكَ  نَبَغَ'],
-      ['غَيَنَ  ثَغَفَ', '·','عَتَقَ  مَنَعَ'],
-      ['ثَقَلَ  نَظَمَ', '·','رَهَقَ  وَسَعَ'],
-      ['عَزَلَ  نَعَسَ', '·','غَوَضَ  يَغَضَ'],
+      // 2: empat blok (tiap kata satu blok), titik di tengah tanpa suara.
+      ['رَعَتَ', 'تَعَرَ', '·', 'عَتَرَ', 'رَتَعَ'],
+      ['عَبَصَ',  'صَعَبَ','·', 'يَغَضَ' ,  'غَيَضَ'],
+      ['حَذَرَ ', 'جَعَلَ', '·','شَطَكَ', 'نَبَغَ' ],
+      ['غَيَنَ', 'ثَغَفَ', '·','عَتَقَ ' , 'مَنَعَ'],
+      ['ثَقَلَ ', 'نَظَمَ', '·','رَهَقَ ' , 'وَسَعَ'],
+      ['عَزَلَ ','نَعَسَ', '·','غَوَضَ',  'يَغَضَ'],
     ],
   );
 

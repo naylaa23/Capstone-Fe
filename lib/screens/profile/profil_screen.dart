@@ -35,6 +35,9 @@ class ProfilScreenState extends State<ProfilScreen> {
   static const Color _red = Color(0xFFE5195A);
   static const Color _divider = Color(0xFFF1EBDD);
 
+  // Path avatar bawaan, harus sama dengan salah satu di daftarAvatar
+  static const String _avatarDefault = 'assets/avatars/burung hantu.svg';
+
   bool _suaraAktif = true;
   bool _loading = true;
 
@@ -44,8 +47,10 @@ class ProfilScreenState extends State<ProfilScreen> {
   int _halamanIqro = 0;
   int _levelKuis = 0;
   List _previewBadges = [];
+  int _lencanaDidapat = 0;
+  int _lencanaTotal = 7;
 
-  String _avatarAsset = 'assets/images/avatars/burung_hantu.svg';
+  String _avatarAsset = _avatarDefault;
   String? _fotoPath;
 
   @override
@@ -59,6 +64,15 @@ class ProfilScreenState extends State<ProfilScreen> {
     await _fetchProfile();
   }
 
+  // Pakai avatar tersimpan hanya kalau path-nya masih ada di daftarAvatar.
+  // Path lama dari versi sebelumnya diganti ke avatar bawaan.
+  String _avatarValid(String? path) {
+    for (final a in daftarAvatar) {
+      if (a.asset == path) return a.asset;
+    }
+    return _avatarDefault;
+  }
+
   Future<void> _initProfile() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
@@ -67,8 +81,7 @@ class ProfilScreenState extends State<ProfilScreen> {
       _nama = prefs.getString('user_name') ??
           (ApiSession.userName.isNotEmpty ? ApiSession.userName : 'Pengguna');
       _email = prefs.getString('user_email') ?? '';
-      _avatarAsset = prefs.getString('avatar_asset') ??
-          'assets/images/avatars/burung_hantu.svg';
+      _avatarAsset = _avatarValid(prefs.getString('avatar_asset'));
       _fotoPath = prefs.getString('foto_path');
       _suaraAktif = prefs.getBool('suara_aktif') ?? true;
     });
@@ -105,6 +118,12 @@ class ProfilScreenState extends State<ProfilScreen> {
         final String serverName = data['fullName']?.toString() ?? _nama;
         final String serverEmail = data['email']?.toString() ?? _email;
 
+        // Jumlah lencana untuk tulisan "2/7". Pakai angka dari server
+        // kalau ada (unlockedBadgeCount dan totalBadgeCount). Kalau belum ada,
+        // dihitung dari lencana preview dan total 7.
+        final int didapatPreview =
+            rawBadges.where((b) => b is Map && b['unlocked'] == true).length;
+
         await prefs.setString('user_name', serverName);
         await prefs.setString('user_email', serverEmail);
         ApiSession.userName = serverName;
@@ -118,6 +137,9 @@ class ProfilScreenState extends State<ProfilScreen> {
           _levelKuis = (stats['quizLevel'] as num?)?.toInt() ?? 0;
           _previewBadges =
               rawBadges.map((e) => Map.from(e as Map)).toList();
+          _lencanaDidapat =
+              (data['unlockedBadgeCount'] as num?)?.toInt() ?? didapatPreview;
+          _lencanaTotal = (data['totalBadgeCount'] as num?)?.toInt() ?? 7;
           _loading = false;
         });
       } else {
@@ -213,7 +235,7 @@ class ProfilScreenState extends State<ProfilScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildStats(),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 22),
                     _buildLencanaHeader(),
                     const SizedBox(height: 10),
                     _buildBadges(),
@@ -446,17 +468,29 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
+  // Baris "Lencana 2/7 ........ Lihat semua >"
   Widget _buildLencanaHeader() {
     return Row(
       children: [
         const Text(
           'Lencana',
           style: TextStyle(
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: FontWeight.w800,
             color: _navy,
           ),
         ),
+        if (!_loading) ...[
+          const SizedBox(width: 14),
+          Text(
+            '$_lencanaDidapat/$_lencanaTotal',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF6C56B8),
+            ),
+          ),
+        ],
         const Spacer(),
         GestureDetector(
           onTap: () => Navigator.push(
@@ -469,12 +503,13 @@ class ProfilScreenState extends State<ProfilScreen> {
               Text(
                 'Lihat semua',
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
                   color: _purpleDark,
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, size: 16, color: _purpleDark),
+              SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded, size: 22, color: _purpleDark),
             ],
           ),
         ),
@@ -483,12 +518,13 @@ class ProfilScreenState extends State<ProfilScreen> {
   }
 
   Widget _buildBadges() {
+    // Judul cadangan disamakan dengan desain
     final List badgeItems = _previewBadges.isNotEmpty
         ? _previewBadges
         : [
             {
               'code': 'PEMBACA_PEMULA',
-              'title': 'Pembaca Pemula',
+              'title': 'Lancar Membaca Iqro 1',
               'unlocked': false,
             },
             {
@@ -497,8 +533,8 @@ class ProfilScreenState extends State<ProfilScreen> {
               'unlocked': false,
             },
             {
-              'code': 'BINTANG_10',
-              'title': 'Bintang 10',
+              'code': 'AHLI_HURUF_AWAL',
+              'title': 'Ahli Huruf Awal',
               'unlocked': false,
             },
           ];
@@ -513,50 +549,119 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
+  // Warna dan ikon disamakan dengan layar Lencana
+  // (lihat _styleByCode di lencana_screen.dart)
+  _GayaLencana _gayaLencana(String code) {
+    final String c = code.toUpperCase();
+
+    if (c == 'PEMBACA_PEMULA' || (c.contains('IQRO') && c.contains('1'))) {
+      return const _GayaLencana(
+        Icons.menu_book_rounded,
+        Color(0xFFFFE0C2),
+        Color(0xFFFF9A4D),
+      );
+    }
+    if (c.contains('IQRO') && c.contains('2')) {
+      return const _GayaLencana(
+        Icons.menu_book_rounded,
+        Color(0xFFD3E9FF),
+        Color(0xFF4C9BF0),
+      );
+    }
+    if (c.contains('TULIS')) {
+      return const _GayaLencana(
+        Icons.edit_rounded,
+        Color(0xFFCDF2DD),
+        Color(0xFF4CD787),
+      );
+    }
+    if (c.contains('BINTANG')) {
+      return const _GayaLencana(
+        Icons.star_rounded,
+        Color(0xFFFFE9A8),
+        Color(0xFFFFC21F),
+      );
+    }
+    if (c.contains('AWAL')) {
+      return const _GayaLencana(
+        Icons.spellcheck_rounded,
+        Color(0xFFE3D7FF),
+        Color(0xFF8B5CF6),
+      );
+    }
+    if (c.contains('TENGAH')) {
+      return const _GayaLencana(
+        Icons.translate_rounded,
+        Color(0xFFBAE6FD),
+        Color(0xFF0EA5E9),
+      );
+    }
+    if (c.contains('AKHIR')) {
+      return const _GayaLencana(
+        Icons.flag_rounded,
+        Color(0xFFFFD6E6),
+        Color(0xFFF86FA8),
+      );
+    }
+    if (c.contains('MENYAMBUNG')) {
+      return const _GayaLencana(
+        Icons.link_rounded,
+        Color(0xFFFED7AA),
+        Color(0xFFF97316),
+      );
+    }
+
+    return const _GayaLencana(
+      Icons.verified_rounded,
+      Color(0xFFCDF2DD),
+      Color(0xFF3CC47C),
+    );
+  }
+
+  // Judul lencana mengikuti desain, apa pun judul dari server.
+  String _judulDesain(String code, String cadangan) {
+    final String c = code.toUpperCase();
+
+    if (c == 'PEMBACA_PEMULA' || (c.contains('IQRO') && c.contains('1'))) {
+      return 'Lancar Membaca Iqro 1';
+    }
+    if (c.contains('IQRO') && c.contains('2')) return 'Lancar Membaca Iqro 2';
+    if (c.contains('TULIS')) return 'Tulisan Rapi';
+    if (c.contains('AWAL')) return 'Ahli Huruf Awal';
+    if (c.contains('TENGAH')) return 'Ahli Huruf Tengah';
+    if (c.contains('AKHIR')) return 'Ahli Huruf Akhir';
+    if (c.contains('MENYAMBUNG')) return 'Ahli Menyambung';
+    return cadangan;
+  }
+
   Widget _buildDynamicBadgeCard(Map badge) {
     final bool unlocked = badge['unlocked'] == true;
     final String code = badge['code']?.toString() ?? '';
-    final String title = badge['title']?.toString() ?? 'Lencana';
+    final String title =
+        _judulDesain(code, badge['title']?.toString() ?? 'Lencana');
 
     if (!unlocked) {
       return _badgeCard(
-        icon: Icons.lock_rounded,
-        bg: const Color(0xFFEAE4F8),
-        iconBg: const Color(0xFFD6CDEE),
-        iconColor: const Color(0xFF8F86A8),
+        icon: Icons.lock_outline_rounded,
+        bg: const Color(0xFFEFEBFA),
+        iconBg: const Color(0xFFD6D0EC),
+        iconColor: const Color(0xFF6B5FA8),
         label: title,
         terkunci: true,
       );
     }
 
-    switch (code) {
-      case 'PEMBACA_PEMULA':
-        return _badgeCard(
-          icon: Icons.menu_book_rounded,
-          bg: const Color(0xFFD3F5E1),
-          iconBg: _green,
-          iconColor: Colors.white,
-          label: title,
-        );
-      case 'TULISAN_RAPI':
-        return _badgeCard(
-          icon: Icons.edit_rounded,
-          bg: const Color(0xFFFFDDEA),
-          iconBg: const Color(0xFFF0558B),
-          iconColor: Colors.white,
-          label: title,
-        );
-      default:
-        return _badgeCard(
-          icon: Icons.star_rounded,
-          bg: const Color(0xFFFFE9A8),
-          iconBg: const Color(0xFFFFC21F),
-          iconColor: Colors.white,
-          label: title,
-        );
-    }
+    final gaya = _gayaLencana(code);
+    return _badgeCard(
+      icon: gaya.ikon,
+      bg: gaya.bg,
+      iconBg: gaya.iconBg,
+      iconColor: Colors.white,
+      label: title,
+    );
   }
 
+  // Kartu setinggi 92, ikon dalam lingkaran, judul boleh 2 baris
   Widget _badgeCard({
     required IconData icon,
     required Color bg,
@@ -566,32 +671,38 @@ class ProfilScreenState extends State<ProfilScreen> {
     bool terkunci = false,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      height: 92,
+      padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               color: iconBg,
-              borderRadius: BorderRadius.circular(10),
+              shape: BoxShape.circle,
             ),
             child: Icon(icon, size: 18, color: iconColor),
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: terkunci ? const Color(0xFF6E668C) : _navy,
+          const SizedBox(height: 6),
+          Expanded(
+            child: Center(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                  color: terkunci ? const Color(0xFF6B5FA8) : _navy,
+                ),
+              ),
             ),
           ),
         ],
@@ -715,4 +826,13 @@ class ProfilScreenState extends State<ProfilScreen> {
       ),
     );
   }
+}
+
+// Gaya satu lencana (ikon + warna kartu + warna lingkaran ikon)
+class _GayaLencana {
+  final IconData ikon;
+  final Color bg;
+  final Color iconBg;
+
+  const _GayaLencana(this.ikon, this.bg, this.iconBg);
 }

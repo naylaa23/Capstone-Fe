@@ -1,9 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
 import '../writing/kuis/kuis_level_screen.dart';
 import '../writing/iqro_jilid_screen.dart';
 import '../writing/menulis/area_menulis_screen.dart';
 import '../room/room_kuis_screen.dart';
 import '../profile/profil_screen.dart';
+
+const Color _navy = Color(0xFF2A1B6B);
+
+/// Gaya teks dashboard: font Baloo 2 sesuai desain.
+TextStyle _baloo(
+  double size, {
+  FontWeight w = FontWeight.w500,
+  Color c = _navy,
+  double? height,
+}) {
+  return GoogleFonts.baloo2(
+    fontSize: size,
+    fontWeight: w,
+    color: c,
+    height: height,
+  );
+}
 
 /// Layar utama dengan bar navigasi bawah: Beranda, Room, Profil.
 class DashboardScreen extends StatefulWidget {
@@ -56,7 +75,6 @@ class _BarNavigasi extends StatelessWidget {
 
   const _BarNavigasi({required this.indeks, required this.onPilih});
 
-  static const Color _navy = Color(0xFF2A1B6B);
   static const Color _purpleDark = Color(0xFF4A2BB8);
   static const Color _aktifBg = Color(0xFFE6DDFB);
 
@@ -122,10 +140,11 @@ class _BarNavigasi extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
-                      color: aktif ? _purpleDark : _navy,
+                    style: _baloo(
+                      12,
+                      w: aktif ? FontWeight.w800 : FontWeight.w600,
+                      c: aktif ? _purpleDark : _navy,
+                      height: 1.2,
                     ),
                   ),
                 ],
@@ -146,7 +165,6 @@ class _BerandaTab extends StatelessWidget {
 
   const _BerandaTab({required this.nama});
 
-  static const Color _navy = Color(0xFF2A1B6B);
   static const Color _orange = Color(0xFFFF9A4D);
   static const Color _green = Color(0xFF4CD787);
   static const Color _purple = Color(0xFFB39DFA);
@@ -155,7 +173,7 @@ class _BerandaTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -164,37 +182,33 @@ class _BerandaTab extends StatelessWidget {
               children: [
                 Image.asset(
                   'assets/images/logo dashboard.png',
-                  width: 55,
-                  height: 55,
+                  width: 68,
+                  height: 71,
                   fit: BoxFit.contain,
                 ),
-                const SizedBox(width: 17),
+                const SizedBox(width: 14),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Selamat datang,',
-                      style: TextStyle(fontSize: 17, color: _navy),
+                      style: _baloo(15, height: 1.15),
                     ),
                     Text(
                       'Halo, $nama!',
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        color: _navy,
-                      ),
+                      style: _baloo(23, w: FontWeight.w800, height: 1.15),
                     ),
                   ],
                 ),
               ],
             ),
-            const SizedBox(height: 44), // jarak ke "Mau belajar apa hari ini?"
+            const SizedBox(height: 34), // jarak ke "Mau belajar apa hari ini?"
 
-            const Text(
+            Text(
               'Mau belajar apa hari ini?',
-              style: TextStyle(fontSize: 15, color: _navy),
+              style: _baloo(14),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             // Menu
             Expanded(
@@ -206,7 +220,9 @@ class _BerandaTab extends StatelessWidget {
                       title: 'Membaca\nIqro',
                       subtitle: 'Jilid 1 dan 2, ada suara',
                       icon: const _IkonMenu(
-                        asset: 'assets/images/ikon_iqro.png',
+                        asset: 'assets/images/ikon membaca.png',
+                        lebar: 56,
+                        tinggi: 52,
                         cadangan: Icon(Icons.menu_book_rounded,
                             size: 40, color: _orange),
                       ),
@@ -224,7 +240,9 @@ class _BerandaTab extends StatelessWidget {
                       title: 'Menulis',
                       subtitle: 'Tulis di layar, dapat bintang',
                       icon: const _IkonMenu(
-                        asset: 'assets/images/ikon_menulis.png',
+                        asset: 'assets/images/ikon menulis.png',
+                        lebar: 45,
+                        tinggi: 48,
                         cadangan: Icon(Icons.edit_rounded,
                             size: 40, color: _green),
                       ),
@@ -240,15 +258,13 @@ class _BerandaTab extends StatelessWidget {
                       color: _purple,
                       title: 'Kuis',
                       subtitle: '10 level huruf sambung',
-                      icon: const _IkonMenu(
-                        asset: 'assets/images/ikon_kuis.png',
+                      icon: _IkonMenu(
+                        asset: 'assets/images/ikon kuis.png',
+                        lebar: 50,
+                        tinggi: 52,
                         cadangan: Text(
                           '?',
-                          style: TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.w900,
-                            color: _navy,
-                          ),
+                          style: _baloo(32, w: FontWeight.w800),
                         ),
                       ),
                       onTap: () => Navigator.push(
@@ -258,6 +274,7 @@ class _BerandaTab extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 12),
                   ],
                 ),
               ),
@@ -269,22 +286,32 @@ class _BerandaTab extends StatelessWidget {
   }
 }
 
-/// Ikon menu dari gambar. Kalau file gambarnya belum ada,
-/// otomatis memakai [cadangan] (ikon bawaan) supaya aplikasi tidak error.
+/// Ikon menu dari gambar (asset). Ukuran diatur per ikon supaya sama dengan
+/// desain. Kalau file gambarnya belum ada, otomatis memakai [cadangan].
 class _IkonMenu extends StatelessWidget {
   final String asset;
+  final double lebar;
+  final double tinggi;
   final Widget cadangan;
 
-  const _IkonMenu({required this.asset, required this.cadangan});
+  const _IkonMenu({
+    required this.asset,
+    required this.lebar,
+    required this.tinggi,
+    required this.cadangan,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Image.asset(
       asset,
-      width: 46,
-      height: 46,
+      width: lebar,
+      height: tinggi,
       fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) => cadangan,
+      errorBuilder: (_, error, __) {
+        debugPrint('IKON GAGAL DIMUAT: $asset -> $error');
+        return cadangan;
+      },
     );
   }
 }
@@ -304,74 +331,67 @@ class _MenuCard extends StatelessWidget {
     required this.onTap,
   });
 
-  static const Color _navy = Color(0xFF2A1B6B);
-
   @override
   Widget build(BuildContext context) {
     return Material(
       color: color,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(28),
       child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-          child: Row(
-            children: [
-              // Kotak ikon
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          height: 116, // semua kartu sama tinggi, seperti desain
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 18, 0),
+            child: Row(
+              children: [
+                // Kotak ikon putih 64x64, ilustrasi di tengahnya
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Center(child: icon),
                 ),
-                child: Center(child: icon),
-              ),
-              const SizedBox(width: 14),
+                const SizedBox(width: 12),
 
-              // Judul + subjudul
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        height: 1.1,
-                        fontWeight: FontWeight.w800,
-                        color: _navy,
+                // Judul + subjudul
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: _baloo(26, w: FontWeight.w800, height: 1.1),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(fontSize: 13, color: _navy),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // Tombol Mulai
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'Mulai',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: _navy,
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: _baloo(11, height: 1.5),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+
+                // Tombol Mulai
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    'Mulai',
+                    style: _baloo(14, w: FontWeight.w800, height: 1.3),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -16,16 +16,13 @@ class Iqro24Screen extends StatelessWidget {
       // 0: baris judul
       ['نَ'],
       // 1-4: baris isi dengan garis tengah, dibaca dari kanan ke kiri
-      ['نَ', 'عَ', 'طَ', 'شَ', 'غَ', 'نَ', 'فَ', 'ظَ', 'نَ'],
+      ['نَ', 'ظَ', 'فَ', 'نَ', 'غَ', 'شَ', 'طَ', 'عَ', 'نَ'],
       ['صَ', 'مَ', 'ضَ', 'قَ', 'رَ', 'نَ', 'خَ', 'لَ', 'قَ'],
       ['زَ', 'مَ', 'نَ', 'كَ', 'ذَ', 'بَ', 'جَ', 'نَ', 'دَ'],
       ['كَ', 'نَ', 'سَ', 'لَ', 'حَ', 'ظَ', 'مَ', 'نَ', 'نَ'],
-      // 5: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['اَ', 'بَ', 'تَ', 'ثَ', 'جَ', 'حَ', 'خَ', 'دَ', 'ذَ'],
-      // 6: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['رَ', 'زَ', 'سَ', 'شَ', 'صَ', 'ضَ', 'طَ', 'ظَ'],
-      // 7: deretan huruf berurutan, satu baris utuh tanpa garis tengah
-      ['عَ', 'غَ', 'فَ', 'قَ', 'كَ', 'لَ', 'مَ', 'نَ'],
+      ['اَ  بَ  تَ  ثَ  جَ  حَ  خَ  دَ  ذَ'],
+      ['رَ  زَ  سَ  شَ  صَ  ضَ  طَ  ظَ'],
+      ['عَ  غَ  فَ  قَ  كَ  لَ  مَ  نَ'],
     ],
   );
 

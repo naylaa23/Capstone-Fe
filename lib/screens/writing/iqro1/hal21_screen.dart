@@ -18,16 +18,16 @@ class Iqro21Screen extends StatelessWidget {
       // 0: baris judul
       ['كَ'],
       // 1: satu baris utuh (8 huruf), tanpa garis vertikal
-      ['كَ', 'قَ', 'كَ', 'خَ', 'قَ', 'خَ', 'كَ', 'قَ'],
+      ['كَ  خَ  قَ  كَ  قَ  خَ  كَ  قَ'],
       // 2-4: baris bergaris, semuanya 9 huruf = 3 balok x 3 huruf.
       // Dibaca dari kanan ke kiri: balok kanan, tengah, kiri.
       ['ضَ', 'حَ', 'كَ', 'عَ', 'طَ', 'فَ', 'شَ', 'كَ', 'رَ'],
       ['جَ', 'كَ', 'تَ', 'قَ', 'كَ', 'فَ', 'ذَ', 'غَ', 'سَ'],
       ['صَ', 'دَ', 'ثَ', 'غَ', 'فَ', 'كَ', 'زَ', 'كَ', 'طَ'],
       // 5-7: deretan huruf berurutan, tanpa garis vertikal
-      ['اَ', 'بَ', 'تَ', 'ثَ', 'جَ', 'حَ', 'خَ', 'دَ', 'ذَ'],
-      ['رَ', 'زَ', 'سَ', 'شَ', 'صَ', 'ضَ', 'طَ', 'ظَ'],
-      ['عَ', 'غَ', 'فَ', 'قَ', 'كَ'],
+      ['اَ  بَ  تَ  ثَ  جَ  حَ  خَ  دَ  ذَ'],
+      ['رَ  زَ  سَ  شَ  صَ  ضَ  طَ  ظَ'],
+      ['عَ  غَ  فَ  قَ  كَ'],
     ],
   );
 

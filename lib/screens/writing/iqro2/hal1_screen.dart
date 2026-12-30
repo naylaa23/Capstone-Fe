@@ -10,25 +10,28 @@ class Iqro1Screen extends StatelessWidget {
     legend: [],
     // Tidak ada garis vertikal sama sekali (hanya garis antar baris)
     barisTanpaPembagi: {0, 1, 2, 3, 4, 5, 6, 7},
+    // Garis di bawah baris contoh kedua putus-putus
+    barisGarisPutus: {1},
+    // Dua baris contoh = b0 (contoh 1 = k1,k2 | contoh 2 = k3,k4),
+    // lalu baris تَتَ = b1, dst.
+    nomorBarisAudio: [0, 0, 1, 2, 3, 4, 5, 6],
+    offsetBalokAudio: [0, 2, 0, 0, 0, 0, 0, 0],
     baris: [
       // 0-1: dua kelompok per baris. Kelompok pertama ada di paling kanan.
-      // Spasi memisahkan huruf (dibaca terpisah), tanpa spasi = tersambung.
       ['بَ تَ = بَتَ', 'بَ دَ = بَدَ'],
       ['تَ رَ = تَرَ', 'تَ وَ = تَوَ'],
       // 2-7: empat kata per baris, dibaca dari kanan ke kiri
-      ['بَوَ', 'بَرَ', 'تَدَ', 'تَتَ'],
+      ['تَتَ', 'تَدَ', 'بَرَ', 'بَوَ'],
       ['بَبَ', 'بَذَ', 'تَرَ', 'تَزَ'],
-      ['بَثَ', 'ثَتَ', 'تَذَ', 'زَثَ'],
-      ['بَا', 'بَاتَ', 'تَا', 'تَاتَ'],
+      ['بَثَ', 'تَذَ', 'ثَتَ', 'زَثَ'],
+      ['بَاَ', 'بَاتَ', 'تَاَ', 'تَاتَ'],
       ['ثَبَ', 'ثَرَ', 'بَرَ', 'تَوَ'],
-      ['طَهَ', 'جَكَ', 'كَيَ', 'جَسَ'],
+      ['طَ هَ', 'جَ كَ', 'كَ يَ', 'جَ سَ'],
     ],
   );
 
   @override
   Widget build(BuildContext context) {
-    // jilid: 2 wajib, supaya Berikutnya/Sebelumnya memakai router Jilid 2.
-    // totalHalaman: ganti sesuai jumlah halaman Jilid 2.
     return const IqroHalamanView(
       jilid: 2,
       halaman: 1,
