@@ -20,7 +20,7 @@ class KuisLevel1Screen extends StatefulWidget {
 
 class _KuisLevel1ScreenState extends State<KuisLevel1Screen>
     with SingleTickerProviderStateMixin, KuisWaktuMixin {
-  static const String _baseUrl = 'http://localhost:3000/api';
+  static const String _baseUrl = 'https://qalamku.strkom.id/api';
 
   // Warna diambil dari pixel desain.
   static const Color _background = Color(0xFFFFF4D1);

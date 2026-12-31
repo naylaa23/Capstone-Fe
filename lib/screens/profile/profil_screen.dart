@@ -1,10 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/api_session.dart';
@@ -24,8 +23,6 @@ class ProfilScreen extends StatefulWidget {
 }
 
 class ProfilScreenState extends State<ProfilScreen> {
-  static const String _baseUrl = 'http://localhost:3000/api';
-
   static const Color _bg = Color(0xFFFFF3D6);
   static const Color _header = Color(0xFFA98BF2);
   static const Color _navy = Color(0xFF2A1B6B);
@@ -48,10 +45,10 @@ class ProfilScreenState extends State<ProfilScreen> {
   int _levelKuis = 0;
   List _previewBadges = [];
   int _lencanaDidapat = 0;
-  int _lencanaTotal = 7;
+  int _lencanaTotal = 6;
 
   String _avatarAsset = _avatarDefault;
-  String? _fotoPath;
+  String? _avatarUrl;
 
   @override
   void initState() {
@@ -64,13 +61,23 @@ class ProfilScreenState extends State<ProfilScreen> {
     await _fetchProfile();
   }
 
-  // Pakai avatar tersimpan hanya kalau path-nya masih ada di daftarAvatar.
-  // Path lama dari versi sebelumnya diganti ke avatar bawaan.
   String _avatarValid(String? path) {
     for (final a in daftarAvatar) {
       if (a.asset == path) return a.asset;
     }
     return _avatarDefault;
+  }
+
+  String _extractErrorMessage(String body, String fallback) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map && decoded['message'] != null) {
+        final msg = decoded['message'];
+        if (msg is List && msg.isNotEmpty) return msg.join(', ');
+        if (msg is String && msg.isNotEmpty) return msg;
+      }
+    } catch (_) {}
+    return fallback;
   }
 
   Future<void> _initProfile() async {
@@ -82,7 +89,7 @@ class ProfilScreenState extends State<ProfilScreen> {
           (ApiSession.userName.isNotEmpty ? ApiSession.userName : 'Pengguna');
       _email = prefs.getString('user_email') ?? '';
       _avatarAsset = _avatarValid(prefs.getString('avatar_asset'));
-      _fotoPath = prefs.getString('foto_path');
+      _avatarUrl = prefs.getString('avatar_url');
       _suaraAktif = prefs.getBool('suara_aktif') ?? true;
     });
 
@@ -100,12 +107,8 @@ class ProfilScreenState extends State<ProfilScreen> {
       }
 
       final response = await http.get(
-        Uri.parse('$_baseUrl/users/me'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-          'ngrok-skip-browser-warning': 'true',
-        },
+        Uri.parse('${ApiSession.baseUrl}/users/me'),
+        headers: ApiSession.headers(token: token),
       );
 
       if (!mounted) return;
@@ -117,10 +120,28 @@ class ProfilScreenState extends State<ProfilScreen> {
 
         final String serverName = data['fullName']?.toString() ?? _nama;
         final String serverEmail = data['email']?.toString() ?? _email;
+        final String serverAvatar = data['avatarUrl']?.toString().trim() ?? '';
 
-        // Jumlah lencana untuk tulisan "2/7". Pakai angka dari server
-        // kalau ada (unlockedBadgeCount dan totalBadgeCount). Kalau belum ada,
-        // dihitung dari lencana preview dan total 7.
+        String nextAvatarAsset = _avatarDefault;
+        String? nextAvatarUrl;
+
+        if (serverAvatar.isNotEmpty) {
+          if (serverAvatar.startsWith('assets/')) {
+            nextAvatarAsset = _avatarValid(serverAvatar);
+            await prefs.setString('avatar_asset', nextAvatarAsset);
+            await prefs.remove('avatar_url');
+          } else {
+            final resolved = ApiSession.resolveAssetUrl(serverAvatar);
+            if (resolved != null) {
+              nextAvatarUrl = resolved;
+              await prefs.setString('avatar_url', resolved);
+            }
+          }
+        } else {
+          await prefs.remove('avatar_url');
+          await prefs.setString('avatar_asset', _avatarDefault);
+        }
+
         final int didapatPreview =
             rawBadges.where((b) => b is Map && b['unlocked'] == true).length;
 
@@ -132,17 +153,21 @@ class ProfilScreenState extends State<ProfilScreen> {
         setState(() {
           _nama = serverName;
           _email = serverEmail;
+          _avatarAsset = nextAvatarAsset;
+          _avatarUrl = nextAvatarUrl;
           _bintang = (stats['stars'] as num?)?.toInt() ?? 0;
           _halamanIqro = (stats['iqroPages'] as num?)?.toInt() ?? 0;
           _levelKuis = (stats['quizLevel'] as num?)?.toInt() ?? 0;
-          _previewBadges =
-              rawBadges.map((e) => Map.from(e as Map)).toList();
+          _previewBadges = rawBadges.map((e) => Map.from(e as Map)).toList();
           _lencanaDidapat =
               (data['unlockedBadgeCount'] as num?)?.toInt() ?? didapatPreview;
-          _lencanaTotal = (data['totalBadgeCount'] as num?)?.toInt() ?? 7;
+          _lencanaTotal = (data['totalBadgeCount'] as num?)?.toInt() ?? 6;
           _loading = false;
         });
       } else {
+        debugPrint(
+          'ERROR _fetchProfile: ${response.statusCode} ${response.body}',
+        );
         setState(() => _loading = false);
       }
     } catch (e) {
@@ -152,26 +177,132 @@ class ProfilScreenState extends State<ProfilScreen> {
   }
 
   Future<void> _updateProfileToServer(String newName) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('access_token') ?? ApiSession.accessToken;
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) {
+      throw Exception('Nama tidak boleh kosong');
+    }
 
-      final response = await http.patch(
-        Uri.parse('$_baseUrl/users/me'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-          'ngrok-skip-browser-warning': 'true',
-        },
-        body: jsonEncode({'fullName': newName}),
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('access_token') ?? ApiSession.accessToken;
+    if (token.isEmpty) {
+      throw Exception('Sesi login habis, silakan masuk ulang');
+    }
+
+    final response = await http.patch(
+      Uri.parse('${ApiSession.baseUrl}/users/me'),
+      headers: ApiSession.headers(token: token),
+      body: jsonEncode({'fullName': trimmed}),
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final msg = _extractErrorMessage(
+        response.body,
+        'Gagal menyimpan nama (${response.statusCode})',
       );
+      debugPrint(
+        'ERROR _updateProfileToServer: ${response.statusCode} ${response.body}',
+      );
+      throw Exception(msg);
+    }
 
-      if (response.statusCode == 200) {
-        await prefs.setString('user_name', newName);
-        ApiSession.userName = newName;
+    String savedName = trimmed;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map && decoded['fullName'] != null) {
+        savedName = decoded['fullName'].toString();
       }
-    } catch (e) {
-      debugPrint('ERROR _updateProfileToServer: $e');
+    } catch (_) {}
+
+    await prefs.setString('user_name', savedName);
+    ApiSession.userName = savedName;
+    if (mounted) {
+      setState(() => _nama = savedName);
+    }
+  }
+
+  Future<void> _savePresetAvatarToServer(String avatar) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('access_token') ?? ApiSession.accessToken;
+    if (token.isEmpty) {
+      throw Exception('Sesi login habis, silakan masuk ulang');
+    }
+
+    final response = await http.patch(
+      Uri.parse('${ApiSession.baseUrl}/users/me'),
+      headers: ApiSession.headers(token: token),
+      body: jsonEncode({'avatarUrl': avatar}),
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final msg = _extractErrorMessage(
+        response.body,
+        'Gagal menyimpan avatar (${response.statusCode})',
+      );
+      debugPrint(
+        'ERROR _savePresetAvatarToServer: ${response.statusCode} ${response.body}',
+      );
+      throw Exception(msg);
+    }
+
+    final validAvatar = _avatarValid(avatar);
+    await prefs.setString('avatar_asset', validAvatar);
+    await prefs.remove('avatar_url');
+    await prefs.remove('foto_path');
+
+    if (mounted) {
+      setState(() {
+        _avatarAsset = validAvatar;
+        _avatarUrl = null;
+      });
+    }
+  }
+
+  Future<void> _uploadAvatarToServer(String filePath) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('access_token') ?? ApiSession.accessToken;
+    if (token.isEmpty) {
+      throw Exception('Sesi login habis, silakan masuk ulang');
+    }
+
+    final xfile = XFile(filePath);
+    final bytes = await xfile.readAsBytes();
+    final filename = xfile.name.isNotEmpty ? xfile.name : 'avatar.jpg';
+
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiSession.baseUrl}/users/me/avatar'),
+    );
+    request.headers.addAll(ApiSession.authHeaders(token: token));
+    request.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: filename),
+    );
+
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final msg = _extractErrorMessage(
+        response.body,
+        'Gagal mengunggah foto (${response.statusCode})',
+      );
+      debugPrint(
+        'ERROR _uploadAvatarToServer: ${response.statusCode} ${response.body}',
+      );
+      throw Exception(msg);
+    }
+
+    final decoded = jsonDecode(response.body);
+    final serverAvatar = decoded is Map ? decoded['avatarUrl']?.toString() : null;
+    final resolved = ApiSession.resolveAssetUrl(serverAvatar);
+    if (resolved == null) {
+      throw Exception('URL foto dari server tidak valid');
+    }
+
+    await prefs.setString('avatar_url', resolved);
+    await prefs.remove('foto_path');
+
+    if (mounted) {
+      setState(() => _avatarUrl = resolved);
     }
   }
 
@@ -181,6 +312,9 @@ class ProfilScreenState extends State<ProfilScreen> {
     await prefs.remove('user_id');
     await prefs.remove('user_name');
     await prefs.remove('user_email');
+    await prefs.remove('avatar_url');
+    await prefs.remove('avatar_asset');
+    await prefs.remove('foto_path');
 
     ApiSession.accessToken = '';
     ApiSession.userName = '';
@@ -296,23 +430,7 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  Widget _isiAvatar() {
-    if (_fotoPath != null && !kIsWeb) {
-      return ClipOval(
-        child: Image.file(
-          File(_fotoPath!),
-          width: 100,
-          height: 100,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const Icon(
-            Icons.person_rounded,
-            size: 48,
-            color: Colors.white,
-          ),
-        ),
-      );
-    }
-
+  Widget _avatarSvgFallback() {
     return Padding(
       padding: const EdgeInsets.all(14),
       child: SvgPicture.asset(
@@ -320,6 +438,21 @@ class ProfilScreenState extends State<ProfilScreen> {
         fit: BoxFit.contain,
       ),
     );
+  }
+
+  Widget _isiAvatar() {
+    if (_avatarUrl != null && _avatarUrl!.isNotEmpty) {
+      return ClipOval(
+        child: Image.network(
+          _avatarUrl!,
+          width: 100,
+          height: 100,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _avatarSvgFallback(),
+        ),
+      );
+    }
+    return _avatarSvgFallback();
   }
 
   Widget _buildEditButton() {
@@ -332,46 +465,15 @@ class ProfilScreenState extends State<ProfilScreen> {
               namaAwal: _nama,
               email: _email,
               avatarAwal: _avatarAsset,
-              fotoAwal: _fotoPath,
-              onSimpanAvatar: (avatar) async {
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setString('avatar_asset', avatar);
-                await prefs.remove('foto_path');
-                if (!mounted) return;
-                setState(() {
-                  _avatarAsset = avatar;
-                  _fotoPath = null;
-                });
-              },
-              onSimpanFoto: (path) async {
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setString('foto_path', path);
-                if (!mounted) return;
-                setState(() => _fotoPath = path);
-              },
+              avatarUrlAwal: _avatarUrl,
+              onSimpanAvatar: _savePresetAvatarToServer,
+              onSimpanFoto: _uploadAvatarToServer,
               onSimpanProfil: (hasil) async {
-                final prefs = await SharedPreferences.getInstance();
-                if (hasil.avatar != null) {
-                  await prefs.setString('avatar_asset', hasil.avatar!);
-                }
-                if (hasil.foto != null) {
-                  await prefs.setString('foto_path', hasil.foto!);
-                } else {
-                  await prefs.remove('foto_path');
-                }
-
                 await _updateProfileToServer(hasil.nama);
-
-                if (!mounted) return;
-                setState(() {
-                  _nama = hasil.nama;
-                  if (hasil.avatar != null) _avatarAsset = hasil.avatar!;
-                  _fotoPath = hasil.foto;
-                });
               },
             ),
           ),
-        );
+        ).then((_) => _fetchProfile());
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -468,7 +570,6 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  // Baris "Lencana 2/7 ........ Lihat semua >"
   Widget _buildLencanaHeader() {
     return Row(
       children: [
@@ -518,7 +619,6 @@ class ProfilScreenState extends State<ProfilScreen> {
   }
 
   Widget _buildBadges() {
-    // Judul cadangan disamakan dengan desain
     final List badgeItems = _previewBadges.isNotEmpty
         ? _previewBadges
         : [
@@ -549,8 +649,6 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  // Warna dan ikon disamakan dengan layar Lencana
-  // (lihat _styleByCode di lencana_screen.dart)
   _GayaLencana _gayaLencana(String code) {
     final String c = code.toUpperCase();
 
@@ -618,7 +716,6 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  // Judul lencana mengikuti desain, apa pun judul dari server.
   String _judulDesain(String code, String cadangan) {
     final String c = code.toUpperCase();
 
@@ -661,7 +758,6 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  // Kartu setinggi 92, ikon dalam lingkaran, judul boleh 2 baris
   Widget _badgeCard({
     required IconData icon,
     required Color bg,
@@ -828,7 +924,6 @@ class ProfilScreenState extends State<ProfilScreen> {
   }
 }
 
-// Gaya satu lencana (ikon + warna kartu + warna lingkaran ikon)
 class _GayaLencana {
   final IconData ikon;
   final Color bg;

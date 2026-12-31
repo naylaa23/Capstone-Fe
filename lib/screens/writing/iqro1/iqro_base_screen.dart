@@ -38,8 +38,8 @@ class IqroHalamanView extends StatefulWidget {
 
 class _IqroHalamanViewState extends State<IqroHalamanView> {
   // Samakan baseUrl dengan login_screen.dart
-  // Chrome/Web: http://localhost:3000/api | Emulator: http://10.0.2.2:3000/api | HP Fisik: http://<IP_LAPTOP>:3000/api
-  static const String _baseUrl = 'http://localhost:3000/api';
+  // Chrome/Web: https://qalamku.strkom.id/api | Emulator: http://10.0.2.2:3000/api | HP Fisik: http://<IP_LAPTOP>:3000/api
+  static const String _baseUrl = 'https://qalamku.strkom.id/api';
 
   static const Color _background = Color(0xFFFFF3D6);
   static const Color _navy = Color(0xFF2A1B6B);

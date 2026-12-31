@@ -268,8 +268,8 @@ class LencanaScreen extends StatefulWidget {
 
 class _LencanaScreenState extends State<LencanaScreen> {
   // Samakan baseUrl dengan login_screen.dart
-  // Chrome/Web: http://localhost:3000/api | Emulator: http://10.0.2.2:3000/api | HP Fisik: http://<IP_LAPTOP>:3000/api
-  static const String _baseUrl = 'http://localhost:3000/api';
+  // Chrome/Web: https://qalamku.strkom.id/api | Emulator: http://10.0.2.2:3000/api | HP Fisik: http://<IP_LAPTOP>:3000/api
+  static const String _baseUrl = 'https://qalamku.strkom.id/api';
 
   List<_Lencana> _daftar = [];
   bool _loading = true;
@@ -339,7 +339,8 @@ class _LencanaScreenState extends State<LencanaScreen> {
     });
 
     if (galat != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(galat)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(galat)));
     }
   }
 

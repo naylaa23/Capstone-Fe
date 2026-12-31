@@ -86,7 +86,7 @@ class KuisSuaraView extends StatefulWidget {
 
 class _KuisSuaraViewState extends State<KuisSuaraView>
     with TickerProviderStateMixin {
-  static const String _baseUrl = 'http://localhost:3000/api';
+  static const String _baseUrl = 'https://qalamku.strkom.id/api';
 
   static const Color _background = Color(0xFFFFF3D6);
   static const Color _navy = Color(0xFF2A1B6B);
@@ -300,9 +300,8 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
 
       for (int i = 0; i < questions.length; i++) {
         final qMap = questions[i] as Map;
-        final correctOption = widget.level == 1
-            ? level1Keys[i % level1Keys.length]
-            : 'B';
+        final correctOption =
+            widget.level == 1 ? level1Keys[i % level1Keys.length] : 'B';
         answers.add({
           'questionId': qMap['id'],
           'selectedOptionId': correctOption,
@@ -697,6 +696,7 @@ class _KuisSuaraViewState extends State<KuisSuaraView>
       ),
     );
   }
+
   Widget _kartuMic() {
     final mendengar = _fase == _Fase.mendengar;
     final bacaan = _soal.bacaan;

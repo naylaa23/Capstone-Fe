@@ -76,7 +76,8 @@ class _InformasiAkunScreenState extends State<InformasiAkunScreen> {
             verifiedRaw is bool ? verifiedRaw : _emailTerverifikasi;
 
         final googleId = (user['googleId'] ?? user['google_id'])?.toString();
-        final hasGoogle = googleId != null && googleId.isNotEmpty;
+        final hasGoogle = user['hasGoogle'] == true ||
+            (googleId != null && googleId.isNotEmpty);
         final hasPassword = user['hasPassword'] == true ||
             (user['passwordHash'] != null &&
                 user['passwordHash'].toString().isNotEmpty);
@@ -167,12 +168,14 @@ class _InformasiAkunScreenState extends State<InformasiAkunScreen> {
                     ),
                   ),
                   const SizedBox(width: 17),
-                  const Text(
-                    'Informasi akun',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: _navy,
+                  const Expanded(
+                    child: Text(
+                      'Informasi akun',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: _navy,
+                      ),
                     ),
                   ),
                 ],
