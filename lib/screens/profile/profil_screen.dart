@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -32,8 +33,9 @@ class ProfilScreenState extends State<ProfilScreen> {
   static const Color _red = Color(0xFFE5195A);
   static const Color _divider = Color(0xFFF1EBDD);
 
-  // Path avatar bawaan, harus sama dengan salah satu di daftarAvatar
-  static const String _avatarDefault = 'assets/avatars/burung hantu.svg';
+  // Otomatis mengikuti item pertama di daftarAvatar agar path selalu cocok
+  String get _avatarDefault =>
+      daftarAvatar.isNotEmpty ? daftarAvatar.first.asset : '';
 
   bool _suaraAktif = true;
   bool _loading = true;
@@ -47,12 +49,13 @@ class ProfilScreenState extends State<ProfilScreen> {
   int _lencanaDidapat = 0;
   int _lencanaTotal = 6;
 
-  String _avatarAsset = _avatarDefault;
+  String _avatarAsset = '';
   String? _avatarUrl;
 
   @override
   void initState() {
     super.initState();
+    _avatarAsset = _avatarDefault;
     _initProfile();
   }
 
@@ -139,7 +142,9 @@ class ProfilScreenState extends State<ProfilScreen> {
           }
         } else {
           await prefs.remove('avatar_url');
-          await prefs.setString('avatar_asset', _avatarDefault);
+          if (_avatarDefault.isNotEmpty) {
+            await prefs.setString('avatar_asset', _avatarDefault);
+          }
         }
 
         final int didapatPreview =
@@ -257,16 +262,15 @@ class ProfilScreenState extends State<ProfilScreen> {
     }
   }
 
-  Future<void> _uploadAvatarToServer(String filePath) async {
+  Future<void> _uploadAvatarBytesToServer(
+    Uint8List bytes,
+    String filename,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('access_token') ?? ApiSession.accessToken;
     if (token.isEmpty) {
       throw Exception('Sesi login habis, silakan masuk ulang');
     }
-
-    final xfile = XFile(filePath);
-    final bytes = await xfile.readAsBytes();
-    final filename = xfile.name.isNotEmpty ? xfile.name : 'avatar.jpg';
 
     final request = http.MultipartRequest(
       'POST',
@@ -274,19 +278,23 @@ class ProfilScreenState extends State<ProfilScreen> {
     );
     request.headers.addAll(ApiSession.authHeaders(token: token));
     request.files.add(
-      http.MultipartFile.fromBytes('file', bytes, filename: filename),
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: filename.isNotEmpty ? filename : 'avatar.jpg',
+      ),
     );
 
     final streamed = await request.send();
     final response = await http.Response.fromStream(streamed);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final msg = _extractErrorMessage(
-        response.body,
-        'Gagal mengunggah foto (${response.statusCode})',
-      );
+      final fallback = response.statusCode == 413
+          ? 'Ukuran foto terlalu besar (maks 2 MB)'
+          : 'Gagal mengunggah foto (${response.statusCode})';
+      final msg = _extractErrorMessage(response.body, fallback);
       debugPrint(
-        'ERROR _uploadAvatarToServer: ${response.statusCode} ${response.body}',
+        'ERROR _uploadAvatarBytesToServer: ${response.statusCode} ${response.body}',
       );
       throw Exception(msg);
     }
@@ -304,6 +312,13 @@ class ProfilScreenState extends State<ProfilScreen> {
     if (mounted) {
       setState(() => _avatarUrl = resolved);
     }
+  }
+
+  Future<void> _uploadAvatarToServer(String filePath) async {
+    final xfile = XFile(filePath);
+    final bytes = await xfile.readAsBytes();
+    final filename = xfile.name.isNotEmpty ? xfile.name : 'avatar.jpg';
+    await _uploadAvatarBytesToServer(bytes, filename);
   }
 
   Future<void> _logout() async {
@@ -431,11 +446,21 @@ class ProfilScreenState extends State<ProfilScreen> {
   }
 
   Widget _avatarSvgFallback() {
+    if (_avatarAsset.isEmpty) {
+      return const Center(
+        child: Icon(Icons.person_rounded, size: 46, color: Colors.white),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.all(14),
       child: SvgPicture.asset(
         _avatarAsset,
         fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => const Icon(
+          Icons.pets_rounded,
+          size: 40,
+          color: Colors.white,
+        ),
       ),
     );
   }
@@ -448,7 +473,10 @@ class ProfilScreenState extends State<ProfilScreen> {
           width: 100,
           height: 100,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _avatarSvgFallback(),
+          errorBuilder: (ctx, err, _) {
+            debugPrint('ERROR load avatarUrl ($_avatarUrl): $err');
+            return _avatarSvgFallback();
+          },
         ),
       );
     }
@@ -468,6 +496,7 @@ class ProfilScreenState extends State<ProfilScreen> {
               avatarUrlAwal: _avatarUrl,
               onSimpanAvatar: _savePresetAvatarToServer,
               onSimpanFoto: _uploadAvatarToServer,
+              onSimpanFotoBytes: _uploadAvatarBytesToServer,
               onSimpanProfil: (hasil) async {
                 await _updateProfileToServer(hasil.nama);
               },
