@@ -1,6 +1,8 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../services/musik_service.dart';
 import '../writing/kuis/kuis_level_screen.dart';
 import '../writing/iqro_jilid_screen.dart';
 import '../writing/menulis/area_menulis_screen.dart';
@@ -24,6 +26,25 @@ TextStyle _baloo(
   );
 }
 
+/// Memutar suara pendek sekali saat tombol "Mulai" ditekan.
+/// Player dibuat baru tiap kali dan dilepas otomatis setelah selesai,
+/// jadi tidak bentrok dengan musik dashboard.
+Future<void> _suaraMulai(String berkas) async {
+  // Hormati saklar "Musik" di Profil
+  if (!MusikService.instance.aktif.value) return;
+
+  final player = AudioPlayer();
+  try {
+    await player.setReleaseMode(ReleaseMode.release);
+    await player.setVolume(0.8);
+    player.onPlayerComplete.listen((_) => player.dispose());
+    await player.play(AssetSource('audio/ui/$berkas'));
+  } catch (e) {
+    debugPrint('SUARA MULAI GAGAL ($berkas): $e');
+    await player.dispose();
+  }
+}
+
 /// Layar utama dengan bar navigasi bawah: Beranda, Room, Profil.
 class DashboardScreen extends StatefulWidget {
   final String nama;
@@ -42,25 +63,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _background,
-      // IndexedStack menjaga isi tiap tab tetap hidup saat berpindah tab
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          _BerandaTab(nama: widget.nama),
-          const RoomKuisScreen(),
-          ProfilScreen(key: _profilKey),
-        ],
-      ),
-      bottomNavigationBar: _BarNavigasi(
-        indeks: _tab,
-        onPilih: (i) {
-          setState(() => _tab = i);
-          if (i == 2) {
-            (_profilKey.currentState as ProfilScreenState?)?.refresh();
-          }
-        },
+    // MusikBeranda: musik bunyi saat dashboard tampil, berhenti saat
+    // fitur lain dibuka, dan bunyi lagi saat kembali.
+    return MusikBeranda(
+      child: Scaffold(
+        backgroundColor: _background,
+        // IndexedStack menjaga isi tiap tab tetap hidup saat berpindah tab
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            _BerandaTab(nama: widget.nama),
+            const RoomKuisScreen(),
+            ProfilScreen(key: _profilKey),
+          ],
+        ),
+        bottomNavigationBar: _BarNavigasi(
+          indeks: _tab,
+          onPilih: (i) {
+            setState(() => _tab = i);
+            if (i == 2) {
+              (_profilKey.currentState as ProfilScreenState?)?.refresh();
+            }
+          },
+        ),
       ),
     );
   }
@@ -227,12 +252,15 @@ class _BerandaTab extends StatelessWidget {
                             size: 40, color: _orange),
                       ),
                       // Buka layar "Pilih jilid" dulu, bukan langsung Jilid 1
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const IqroJilidScreen(),
-                        ),
-                      ),
+                      onTap: () {
+                        _suaraMulai('membaca.mp3');
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const IqroJilidScreen(),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 16),
                     _MenuCard(
@@ -246,12 +274,15 @@ class _BerandaTab extends StatelessWidget {
                         cadangan: Icon(Icons.edit_rounded,
                             size: 40, color: _green),
                       ),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const AreaMenulisScreen(),
-                        ),
-                      ),
+                      onTap: () {
+                        _suaraMulai('menulis.mp3');
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const AreaMenulisScreen(),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 16),
                     _MenuCard(
@@ -267,12 +298,15 @@ class _BerandaTab extends StatelessWidget {
                           style: _baloo(32, w: FontWeight.w800),
                         ),
                       ),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const QuizLevelsScreen(),
-                        ),
-                      ),
+                      onTap: () {
+                        _suaraMulai('kuis.mp3');
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const QuizLevelsScreen(),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -383,7 +417,7 @@ class _MenuCard extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
                     'Mulai',

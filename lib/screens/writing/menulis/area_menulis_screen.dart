@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 
@@ -46,7 +45,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     'ا', 'أ', 'إ', 'آ', 'د', 'ذ', 'ر', 'ز', 'و', 'ؤ', 'ء',
   };
 
-  final FlutterTts _tts = FlutterTts();
   final GlobalKey _canvasKey = GlobalKey();
   final List<HurufMenulis> _dipilih = [];
   final List<List<Offset>> _goresan = [];
@@ -105,12 +103,6 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
     }
   }
 
-  @override
-  void dispose() {
-    _tts.stop();
-    super.dispose();
-  }
-
   void _ketukChip(HurufMenulis h) {
     final idx = _dipilih.indexOf(h);
     if (idx >= 0) {
@@ -151,25 +143,13 @@ class _AreaMenulisScreenState extends State<AreaMenulisScreen> {
 
   void _ulang() => setState(() => _goresan.clear());
 
-  Future<void> _contoh() async {
+  /// Tombol "Contoh": hanya membuka / menutup tampilan contoh, tanpa suara.
+  void _contoh() {
     if (_dipilih.isEmpty) {
       _snack('Pilih huruf dulu ya');
       return;
     }
-    if (_modeContoh) {
-      setState(() => _modeContoh = false);
-      return;
-    }
-
-    setState(() => _modeContoh = true);
-    try {
-      await _tts.stop();
-      await _tts.setLanguage('ar');
-      await _tts.setSpeechRate(0.4);
-      await _tts.speak(_kata);
-    } catch (_) {
-      _snack('Suara belum bisa diputar di perangkat ini');
-    }
+    setState(() => _modeContoh = !_modeContoh);
   }
 
   Future<Uint8List?> _tangkapKanvasPng() async {

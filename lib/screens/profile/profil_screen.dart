@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/api_session.dart';
+import '../../services/musik_service.dart';
 import '../auth/login_screen.dart';
 import 'dialog_keluar.dart';
 import 'edit_profil_screen.dart';
@@ -37,7 +38,7 @@ class ProfilScreenState extends State<ProfilScreen> {
   String get _avatarDefault =>
       daftarAvatar.isNotEmpty ? daftarAvatar.first.asset : '';
 
-  bool _suaraAktif = true;
+  bool _musikAktif = true;
   bool _loading = true;
 
   String _nama = '';
@@ -85,6 +86,7 @@ class ProfilScreenState extends State<ProfilScreen> {
 
   Future<void> _initProfile() async {
     final prefs = await SharedPreferences.getInstance();
+    await MusikService.instance.muat();
     if (!mounted) return;
 
     setState(() {
@@ -93,7 +95,7 @@ class ProfilScreenState extends State<ProfilScreen> {
       _email = prefs.getString('user_email') ?? '';
       _avatarAsset = _avatarValid(prefs.getString('avatar_asset'));
       _avatarUrl = prefs.getString('avatar_url');
-      _suaraAktif = prefs.getBool('suara_aktif') ?? true;
+      _musikAktif = MusikService.instance.aktif.value;
     });
 
     await _fetchProfile();
@@ -856,16 +858,15 @@ class ProfilScreenState extends State<ProfilScreen> {
         ),
       ),
       _menuItem(
-        icon: Icons.volume_up_outlined,
-        label: 'Suara dan bunyi huruf',
+        icon: Icons.music_note_outlined,
+        label: 'Musik',
         trailing: Switch(
-          value: _suaraAktif,
+          value: _musikAktif,
           activeThumbColor: Colors.white,
           activeTrackColor: _green,
           onChanged: (v) async {
-            setState(() => _suaraAktif = v);
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setBool('suara_aktif', v);
+            setState(() => _musikAktif = v);
+            await MusikService.instance.aturAktif(v);
           },
         ),
       ),

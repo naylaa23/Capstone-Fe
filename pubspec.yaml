@@ -33,6 +33,7 @@ flutter:
     - assets/images/
     - assets/images/avatars/
     - assets/audio/ui/
+    - assets/audio/kuis/
     - assets/audio/iqro1/halaman-1/
     - assets/audio/iqro1/halaman-2/
     - assets/audio/iqro1/halaman-3/

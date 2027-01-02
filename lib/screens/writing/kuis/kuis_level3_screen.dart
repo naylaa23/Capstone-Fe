@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'kuis_audio.dart';
 import 'kuis_waktu_mixin.dart';
 import 'salah_kuis_sheet.dart';
 
@@ -81,6 +82,7 @@ class _KuisLevel3ScreenState extends State<KuisLevel3Screen>
   }
 
   final FlutterTts _tts = FlutterTts();
+  final KuisAudio _audio = KuisAudio();
 
   int _salah = 0; // berapa kali salah
   int? _salahIndex; // pilihan salah yang terakhir diketuk
@@ -97,11 +99,22 @@ class _KuisLevel3ScreenState extends State<KuisLevel3Screen>
   void dispose() {
     waktu.dispose();
     _tts.stop();
+    _audio.dispose();
     super.dispose();
   }
 
+  /// Tombol biru: memutar file audio level ini (level3.mp3).
+  /// Kalau file tidak ada, jatuh ke suara TTS.
+  Future<void> _putarAudio() async {
+    await _tts.stop();
+    final ok = await _audio.putar(_level);
+    if (!ok) await _putarSuara();
+  }
+
+  /// "Ketuk ♪" dan bottom sheet salah: suara TTS.
   Future<void> _putarSuara() async {
     try {
+      await _audio.berhenti();
       await _tts.setLanguage('ar');
       await _tts.setSpeechRate(0.4);
       await _tts.speak(_suara);
@@ -371,12 +384,13 @@ class _KuisLevel3ScreenState extends State<KuisLevel3Screen>
                   ),
                 ),
               ),
+              // Tombol biru: memutar file audio level
               Material(
                 color: _musicBlue,
                 shape: const CircleBorder(),
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: _putarSuara,
+                  onTap: _putarAudio,
                   child: const SizedBox(
                     width: 56,
                     height: 56,
