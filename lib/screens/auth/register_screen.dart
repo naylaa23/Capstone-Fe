@@ -1,5 +1,14 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../services/api_session.dart';
+import '../dashboard/dashboard_screen.dart';
 import 'login_screen.dart';
 import 'verification_screen.dart';
 
@@ -22,11 +31,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _hidePass = true;
   bool _hideConfirm = true;
+  bool _loading = false;
+  bool _googleLoading = false;
 
   String? _nameError;
   String? _emailError;
   String? _passError;
   String? _confirmError;
+
+  late final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: const ['email', 'profile'],
+    clientId: kIsWeb ? ApiSession.googleWebClientId : null,
+    serverClientId: kIsWeb ? null : ApiSession.googleWebClientId,
+  );
 
   @override
   void dispose() {
@@ -41,7 +58,92 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return RegExp(r'^[\w\.\-+]+@[\w\-]+(\.[\w\-]+)+$').hasMatch(e);
   }
 
-  void _register() {
+  Map<String, String> get _publicJsonHeaders => const {
+        'Content-Type': 'application/json',
+        'ngrok-skip-browser-warning': 'true',
+      };
+
+  Map<String, dynamic> _tryDecodeMap(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return {};
+  }
+
+  String _extractErrorMessage(String body, String fallback) {
+    final data = _tryDecodeMap(body);
+    final raw = data['message'];
+    if (raw is List && raw.isNotEmpty) return raw.first.toString();
+    if (raw != null && raw.toString().trim().isNotEmpty) {
+      return raw.toString().trim();
+    }
+    return fallback;
+  }
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? _red : _green,
+        ),
+      );
+  }
+
+  Future<void> _simpanSesiDanMasuk(
+    Map<String, dynamic> data,
+    String fallbackEmail,
+  ) async {
+    final Map<String, dynamic> userMap = data['user'] is Map
+        ? Map<String, dynamic>.from(data['user'] as Map)
+        : {};
+    final String userId = userMap['id']?.toString() ?? '';
+    final String userName = userMap['fullName']?.toString() ?? 'Pengguna';
+    final String userEmail = userMap['email']?.toString() ?? fallbackEmail;
+    final String rawAvatar = userMap['avatarUrl']?.toString().trim() ?? '';
+    final String token =
+        (data['accessToken'] ?? data['access_token'] ?? '').toString();
+
+    ApiSession.accessToken = token;
+    ApiSession.userName = userName;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('access_token', token);
+    await prefs.setString('user_id', userId);
+    await prefs.setString('user_name', userName);
+    await prefs.setString('user_email', userEmail);
+
+    if (rawAvatar.isNotEmpty) {
+      if (rawAvatar.startsWith('assets/')) {
+        await prefs.setString('avatar_asset', rawAvatar);
+        await prefs.remove('avatar_url');
+      } else {
+        final resolved = ApiSession.resolveAssetUrl(rawAvatar);
+        if (resolved != null) {
+          await prefs.setString('avatar_url', resolved);
+        }
+      }
+    } else {
+      await prefs.remove('avatar_url');
+    }
+
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DashboardScreen(nama: userName),
+      ),
+      (route) => false,
+    );
+  }
+
+  Future<void> _register() async {
+    if (_loading || _googleLoading) return;
+
     final nama = _nameC.text.trim();
     final email = _emailC.text.trim();
     final pass = _passC.text;
@@ -84,12 +186,140 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => VerificationScreen(email: email, nama: nama),
-      ),
-    );
+    setState(() => _loading = true);
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('${ApiSession.baseUrl}/auth/register'),
+            headers: _publicJsonHeaders,
+            body: jsonEncode({
+              'fullName': nama,
+              'email': email,
+              'password': pass,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = _tryDecodeMap(response.body);
+        final msg = data['message']?.toString().trim();
+        setState(() => _loading = false);
+
+        if (msg != null && msg.isNotEmpty) {
+          _showSnack(msg);
+        }
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VerificationScreen(email: email, nama: nama),
+          ),
+        );
+      } else {
+        final errorMsg = _extractErrorMessage(
+          response.body,
+          'Pendaftaran gagal (${response.statusCode}). Coba lagi ya.',
+        );
+        debugPrint(
+          'REGISTER_FAILED: ${response.statusCode} ${response.body}',
+        );
+
+        setState(() {
+          _loading = false;
+          if (errorMsg.toLowerCase().contains('email sudah terdaftar')) {
+            _emailError = errorMsg;
+          }
+        });
+        _showSnack(errorMsg, isError: true);
+      }
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showSnack(
+        'Koneksi ke server melebihi batas waktu. Periksa jaringan lalu coba lagi.',
+        isError: true,
+      );
+    } catch (e) {
+      debugPrint('REGISTER_ERROR: $e');
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showSnack('Gagal terhubung ke server: $e', isError: true);
+    }
+  }
+
+  Future<void> _loginWithGoogle() async {
+    if (_loading || _googleLoading) return;
+
+    if (ApiSession.googleWebClientId.startsWith('ISI_WEB_CLIENT_ID')) {
+      _showSnack(
+        'Isi ApiSession.googleWebClientId di lib/services/api_session.dart dulu ya.',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => _googleLoading = true);
+
+    try {
+      await _googleSignIn.signOut();
+      final googleUser = await _googleSignIn.signIn();
+
+      if (googleUser == null) {
+        if (mounted) setState(() => _googleLoading = false);
+        return;
+      }
+
+      final googleAuth = await googleUser.authentication;
+      final idToken = googleAuth.idToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        if (!mounted) return;
+        setState(() => _googleLoading = false);
+        _showSnack(
+          'Token Google tidak ditemukan. Pastikan Web Client ID & SHA-1 sudah terdaftar di Google Cloud.',
+          isError: true,
+        );
+        return;
+      }
+
+      final response = await http
+          .post(
+            Uri.parse('${ApiSession.baseUrl}/auth/google'),
+            headers: _publicJsonHeaders,
+            body: jsonEncode({'idToken': idToken}),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = _tryDecodeMap(response.body);
+        setState(() => _googleLoading = false);
+        await _simpanSesiDanMasuk(data, googleUser.email);
+      } else {
+        final errorMsg = _extractErrorMessage(
+          response.body,
+          'Login Google gagal (${response.statusCode}).',
+        );
+        debugPrint(
+          'GOOGLE_REGISTER_FAILED: ${response.statusCode} ${response.body}',
+        );
+        setState(() => _googleLoading = false);
+        _showSnack(errorMsg, isError: true);
+      }
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() => _googleLoading = false);
+      _showSnack('Koneksi ke server melebihi batas waktu.', isError: true);
+    } catch (e) {
+      debugPrint('GOOGLE_REGISTER_ERROR: $e');
+      if (!mounted) return;
+      setState(() => _googleLoading = false);
+      _showSnack('Gagal masuk dengan Google: $e', isError: true);
+    }
   }
 
   @override
@@ -267,15 +497,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
           children: [
             Expanded(
               child: GestureDetector(
-                onTap: () => Navigator.pushReplacement(
-                  context,
-                  PageRouteBuilder(
-                    pageBuilder: (_, __, ___) => const LoginScreen(),
-                    transitionsBuilder: (_, anim, __, child) =>
-                        FadeTransition(opacity: anim, child: child),
-                    transitionDuration: const Duration(milliseconds: 250),
-                  ),
-                ),
+                onTap: (_loading || _googleLoading)
+                    ? null
+                    : () => Navigator.pushReplacement(
+                          context,
+                          PageRouteBuilder(
+                            pageBuilder: (_, __, ___) => const LoginScreen(),
+                            transitionsBuilder: (_, anim, __, child) =>
+                                FadeTransition(opacity: anim, child: child),
+                            transitionDuration:
+                                const Duration(milliseconds: 250),
+                          ),
+                        ),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   alignment: Alignment.center,
@@ -392,13 +625,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: _register,
-          child: const Center(
-            child: Text('Daftar',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600)),
+          onTap: (_loading || _googleLoading) ? null : _register,
+          child: Center(
+            child: _loading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2.5, color: Colors.white),
+                  )
+                : const Text(
+                    'Daftar',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
           ),
         ),
       ),
@@ -414,28 +657,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
           side: const BorderSide(color: Color(0xFFE5E7EB)),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
-        onPressed: () {},
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset(
-              'assets/images/logo google.webp',
-              width: 20,
-              height: 20,
-              errorBuilder: (_, __, ___) =>
-                  const Icon(Icons.g_mobiledata, size: 24),
-            ),
-            const SizedBox(width: 12),
-            const Flexible(
-              child: Text('Lanjutkan dengan Google',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: Colors.black87,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600)),
-            ),
-          ],
-        ),
+        onPressed: (_loading || _googleLoading) ? null : _loginWithGoogle,
+        child: _googleLoading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2.2),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/images/logo google.webp',
+                    width: 20,
+                    height: 20,
+                    errorBuilder: (_, __, ___) =>
+                        const Icon(Icons.g_mobiledata, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  const Flexible(
+                    child: Text(
+                      'Lanjutkan dengan Google',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.black87,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

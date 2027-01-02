@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,23 +13,35 @@ class HasilEditProfil {
   final String nama;
   final String? avatar; // path asset avatar
   final String? foto; // path file foto dari kamera / galeri
+  final Uint8List? fotoBytes; // isi byte foto (aman untuk Android & Web)
+  final String? fotoName; // nama file foto asli
 
-  const HasilEditProfil({required this.nama, this.avatar, this.foto});
+  const HasilEditProfil({
+    required this.nama,
+    this.avatar,
+    this.foto,
+    this.fotoBytes,
+    this.fotoName,
+  });
 }
 
 class EditProfilScreen extends StatefulWidget {
   final String namaAwal;
   final String email;
   final String? avatarAwal;
+  final String? avatarUrlAwal; // URL foto profil dari server / Google
   final String? fotoAwal;
 
-  /// Dipanggil saat avatar baru dipilih, untuk menyimpannya
-  /// (misalnya ke Provider / SharedPreferences).
+  /// Dipanggil saat avatar baru dipilih, untuk menyimpannya ke server / lokal.
   final Future<void> Function(String avatar)? onSimpanAvatar;
 
-  /// Dipanggil saat foto dari kamera / galeri dipilih, untuk menyimpan
-  /// path filenya.
+  /// Dipanggil saat foto dari kamera / galeri dipilih (legacy path).
   final Future<void> Function(String path)? onSimpanFoto;
+
+  /// Dipanggil saat foto dari kamera / galeri dipilih dalam bentuk bytes
+  /// (aman untuk Android & Web, tanpa membaca file dua kali).
+  final Future<void> Function(Uint8List bytes, String filename)?
+      onSimpanFotoBytes;
 
   /// Dipanggil saat tombol "Simpan perubahan" ditekan.
   final Future<void> Function(HasilEditProfil hasil)? onSimpanProfil;
@@ -38,9 +51,11 @@ class EditProfilScreen extends StatefulWidget {
     required this.namaAwal,
     required this.email,
     this.avatarAwal,
+    this.avatarUrlAwal,
     this.fotoAwal,
     this.onSimpanAvatar,
     this.onSimpanFoto,
+    this.onSimpanFotoBytes,
     this.onSimpanProfil,
   });
 
@@ -57,14 +72,19 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
   static const Color _oranye = Color(0xFFE8731A);
   static const Color _hijau = Color(0xFF3CC47C);
   static const int _maksNama = 20;
+  static const int _maksUkuranFotoBytes = 2 * 1024 * 1024; // 2 MB
 
   final ImagePicker _picker = ImagePicker();
 
   late final TextEditingController _namaCtrl;
   String? _avatar; // avatar yang sedang tampil
   String? _avatarTersimpan; // avatar yang sudah tersimpan
+  String? _avatarUrl; // URL foto dari server / Google
+  String? _avatarUrlTersimpan;
   String? _fotoPath; // foto kamera / galeri yang sedang tampil
   String? _fotoTersimpan; // foto yang sudah tersimpan
+  Uint8List? _fotoBytes; // byte foto baru untuk preview & upload lintas platform
+  String? _fotoName;
   bool _menyimpan = false;
 
   @override
@@ -73,6 +93,8 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     _namaCtrl = TextEditingController(text: widget.namaAwal);
     _avatar = widget.avatarAwal;
     _avatarTersimpan = widget.avatarAwal;
+    _avatarUrl = widget.avatarUrlAwal;
+    _avatarUrlTersimpan = widget.avatarUrlAwal;
     _fotoPath = widget.fotoAwal;
     _fotoTersimpan = widget.fotoAwal;
   }
@@ -84,11 +106,53 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
   }
 
   bool get _fotoBelumTersimpan =>
-      _avatar != _avatarTersimpan || _fotoPath != _fotoTersimpan;
+      _avatar != _avatarTersimpan ||
+      _fotoPath != _fotoTersimpan ||
+      _avatarUrl != _avatarUrlTersimpan;
   bool get _bisaSimpan => _namaCtrl.text.trim().isNotEmpty && !_menyimpan;
+
+  String _formatError(Object e, String fallback) {
+    final raw = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
+    if (raw.isEmpty) return fallback;
+    return raw.length > 100 ? '${raw.substring(0, 100)}...' : raw;
+  }
+
+  // Pastikan nama file selalu berakhiran ekstensi yang sesuai magic bytes asli
+  String _buildSafeFilename(Uint8List bytes, String originalName) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return 'avatar.jpg';
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'avatar.png';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'avatar.webp';
+    }
+
+    final lower = originalName.toLowerCase();
+    if (lower.endsWith('.png')) return 'avatar.png';
+    if (lower.endsWith('.webp')) return 'avatar.webp';
+    return 'avatar.jpg';
+  }
 
   // Lembar "Ubah foto profil": Foto langsung, Galeri, atau Avatar
   Future<void> _ubahFoto() async {
+    if (_menyimpan) return;
     final pilihan = await tampilkanUbahFoto(context);
     if (pilihan == null || !mounted) return;
 
@@ -105,26 +169,82 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     }
   }
 
-  // Ambil foto dari kamera atau galeri
+  // Ambil & kompres foto dari kamera atau galeri (maks 512x512, kualitas 75)
   Future<void> _ambilFoto(ImageSource sumber) async {
+    XFile? picked;
+    Uint8List? pickedBytes;
     try {
-      final file = await _picker.pickImage(
+      picked = await _picker.pickImage(
         source: sumber,
-        maxWidth: 1024,
-        imageQuality: 85,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 75,
       );
-      if (file == null || !mounted) return; // dibatalkan
-
-      // Tampilkan foto baru + label "belum disimpan" selama proses simpan
-      setState(() => _fotoPath = file.path);
-
-      await widget.onSimpanFoto?.call(file.path);
+      if (picked == null || !mounted) return; // dibatalkan
+      pickedBytes = await picked.readAsBytes();
+    } catch (e) {
+      debugPrint('ERROR _ambilFoto (pick): $e');
       if (!mounted) return;
-      setState(() => _fotoTersimpan = file.path);
+      _tampilSnackbar(_formatError(e, 'Gagal mengambil foto'), sukses: false);
+      return;
+    }
+
+    if (!mounted) return;
+
+    if (pickedBytes.length > _maksUkuranFotoBytes) {
+      _tampilSnackbar(
+        'Ukuran foto melebihi 2 MB. Pilih gambar yang lebih kecil.',
+        sukses: false,
+      );
+      return;
+    }
+
+    final pickedPath = picked.path;
+    final safeName = _buildSafeFilename(pickedBytes, picked.name);
+    debugPrint(
+      'PICKED_PHOTO bytes=${pickedBytes.length} name=$safeName raw=${picked.name}',
+    );
+
+    final prevFotoPath = _fotoPath;
+    final prevFotoBytes = _fotoBytes;
+    final prevFotoName = _fotoName;
+    final prevAvatarUrl = _avatarUrl;
+
+    // Tampilkan preview foto baru + kunci tombol selama upload
+    setState(() {
+      _fotoPath = pickedPath;
+      _fotoBytes = pickedBytes;
+      _fotoName = safeName;
+      _avatarUrl = null;
+      _menyimpan = true;
+    });
+
+    try {
+      if (widget.onSimpanFotoBytes != null) {
+        await widget.onSimpanFotoBytes!(pickedBytes, safeName);
+      } else if (widget.onSimpanFoto != null) {
+        await widget.onSimpanFoto!(pickedPath);
+      }
+      if (!mounted) return;
+      setState(() {
+        _fotoTersimpan = pickedPath;
+        _avatarUrlTersimpan = null;
+      });
       _tampilSnackbar('Foto profil diperbarui');
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ERROR _ambilFoto (save): $e');
       if (!mounted) return;
-      _tampilSnackbar('Gagal mengambil foto', sukses: false);
+      setState(() {
+        _fotoPath = prevFotoPath;
+        _fotoBytes = prevFotoBytes;
+        _fotoName = prevFotoName;
+        _avatarUrl = prevAvatarUrl;
+      });
+      _tampilSnackbar(_formatError(e, 'Gagal menyimpan foto'), sukses: false);
+    } finally {
+      if (mounted) {
+        setState(() => _menyimpan = false);
+      }
     }
   }
 
@@ -132,12 +252,27 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
   Future<void> _pilihAvatar() async {
     final hasil = await tampilkanPilihAvatar(context, terpilih: _avatar);
     if (hasil == null || !mounted) return;
-    if (hasil == _avatar && _fotoPath == null) return;
+    if (hasil == _avatar &&
+        _fotoPath == null &&
+        _fotoBytes == null &&
+        _avatarUrl == null) {
+      return;
+    }
 
-    // Tampilkan avatar baru (foto kamera / galeri diganti avatar)
+    final prevAvatar = _avatar;
+    final prevFotoPath = _fotoPath;
+    final prevFotoBytes = _fotoBytes;
+    final prevFotoName = _fotoName;
+    final prevAvatarUrl = _avatarUrl;
+
+    // Tampilkan avatar baru (foto kamera / galeri / URL diganti avatar)
     setState(() {
       _avatar = hasil;
       _fotoPath = null;
+      _fotoBytes = null;
+      _fotoName = null;
+      _avatarUrl = null;
+      _menyimpan = true;
     });
 
     try {
@@ -146,11 +281,24 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
       setState(() {
         _avatarTersimpan = hasil;
         _fotoTersimpan = null;
+        _avatarUrlTersimpan = null;
       });
       _tampilSnackbar('Foto profil diperbarui');
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ERROR _pilihAvatar: $e');
       if (!mounted) return;
-      _tampilSnackbar('Gagal menyimpan foto', sukses: false);
+      setState(() {
+        _avatar = prevAvatar;
+        _fotoPath = prevFotoPath;
+        _fotoBytes = prevFotoBytes;
+        _fotoName = prevFotoName;
+        _avatarUrl = prevAvatarUrl;
+      });
+      _tampilSnackbar(_formatError(e, 'Gagal menyimpan foto'), sukses: false);
+    } finally {
+      if (mounted) {
+        setState(() => _menyimpan = false);
+      }
     }
   }
 
@@ -205,20 +353,24 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
       nama: _namaCtrl.text.trim(),
       avatar: _avatar,
       foto: _fotoPath,
+      fotoBytes: _fotoBytes,
+      fotoName: _fotoName,
     );
 
     setState(() => _menyimpan = true);
     try {
       await widget.onSimpanProfil?.call(hasil);
       if (!mounted) return;
-      // Snackbar milik ScaffoldMessenger induk, jadi tetap tampil
-      // di layar sebelumnya setelah layar ini ditutup.
       _tampilSnackbar('Perubahan profil disimpan');
       Navigator.pop(context, hasil);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ERROR _simpan: $e');
       if (!mounted) return;
       setState(() => _menyimpan = false);
-      _tampilSnackbar('Gagal menyimpan perubahan', sukses: false);
+      _tampilSnackbar(
+        _formatError(e, 'Gagal menyimpan perubahan'),
+        sukses: false,
+      );
     }
   }
 
@@ -233,7 +385,6 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _krem,
-      // Snackbar floating otomatis muncul tepat di atas bar tombol ini
       bottomNavigationBar: _barTombol(),
       body: SafeArea(
         bottom: false,
@@ -308,27 +459,10 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
         border: Border.all(color: const Color(0xFFF1E7C8)),
       );
 
-  // Isi lingkaran foto: foto kamera/galeri, avatar, atau ikon bawaan
-  Widget _isiFoto() {
-    if (_fotoPath != null) {
-      return ClipOval(
-        child: Image.file(
-          File(_fotoPath!),
-          width: 96,
-          height: 96,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const Icon(
-            Icons.person_rounded,
-            size: 44,
-            color: Colors.white,
-          ),
-        ),
-      );
-    }
-
+  Widget _avatarFallback() {
     return Padding(
       padding: const EdgeInsets.all(16),
-      child: _avatar == null
+      child: (_avatar == null || _avatar!.isEmpty)
           ? const Icon(Icons.person_rounded, size: 44, color: Colors.white)
           : SvgPicture.asset(
               _avatar!,
@@ -342,6 +476,47 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     );
   }
 
+  // Isi lingkaran foto: byte baru, file lokal (non-Web), URL server, avatar, atau ikon bawaan
+  Widget _isiFoto() {
+    if (_fotoBytes != null) {
+      return ClipOval(
+        child: Image.memory(
+          _fotoBytes!,
+          width: 96,
+          height: 96,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _avatarFallback(),
+        ),
+      );
+    }
+
+    if (!kIsWeb && _fotoPath != null) {
+      return ClipOval(
+        child: Image.file(
+          File(_fotoPath!),
+          width: 96,
+          height: 96,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _avatarFallback(),
+        ),
+      );
+    }
+
+    if (_avatarUrl != null && _avatarUrl!.isNotEmpty) {
+      return ClipOval(
+        child: Image.network(
+          _avatarUrl!,
+          width: 96,
+          height: 96,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _avatarFallback(),
+        ),
+      );
+    }
+
+    return _avatarFallback();
+  }
+
   Widget _kartuFoto() {
     return Container(
       width: double.infinity,
@@ -350,30 +525,54 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
       child: Column(
         children: [
           GestureDetector(
-            onTap: _ubahFoto,
-            child: Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                color: _warnaAvatar(),
-                shape: BoxShape.circle,
-              ),
-              child: _isiFoto(),
+            onTap: _menyimpan ? null : _ubahFoto,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: _warnaAvatar(),
+                    shape: BoxShape.circle,
+                  ),
+                  child: _isiFoto(),
+                ),
+                if (_menyimpan)
+                  Container(
+                    width: 96,
+                    height: 96,
+                    decoration: const BoxDecoration(
+                      color: Color(0x66231A4A),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Center(
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
           GestureDetector(
-            onTap: _ubahFoto,
-            child: const Text(
-              'Ubah foto',
-              style: TextStyle(
+            onTap: _menyimpan ? null : _ubahFoto,
+            child: Text(
+              _menyimpan ? 'Menyimpan...' : 'Ubah foto',
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: _ungu,
               ),
             ),
           ),
-          if (_fotoBelumTersimpan) ...[
+          if (_fotoBelumTersimpan && !_menyimpan) ...[
             const SizedBox(height: 6),
             const Text(
               'Foto baru belum disimpan',

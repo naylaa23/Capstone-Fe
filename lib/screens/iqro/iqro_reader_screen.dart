@@ -30,8 +30,8 @@ class IqroReaderScreen extends StatefulWidget {
 
 class _IqroReaderScreenState extends State<IqroReaderScreen> {
   // Samakan baseUrl dengan login_screen.dart
-  // Chrome/Web: http://localhost:3000/api | Emulator: http://10.0.2.2:3000/api | HP Fisik: http://<IP_LAPTOP>:3000/api
-  static const String _baseUrl = 'http://localhost:3000/api';
+  // Chrome/Web: https://qalamku.strkom.id/api | Emulator: http://10.0.2.2:3000/api | HP Fisik: http://<IP_LAPTOP>:3000/api
+  static const String _baseUrl = 'https://qalamku.strkom.id/api';
 
   late int _page = widget.initialPage;
   int _selected = -1; // -1 = contoh di atas yang tersorot
@@ -354,7 +354,8 @@ class _IqroReaderScreenState extends State<IqroReaderScreen> {
           onTap: () => _select(i),
           child: Container(
             decoration: BoxDecoration(
-              color: sel ? AppColors.orange.withValues(alpha: 0.2) : Colors.white,
+              color:
+                  sel ? AppColors.orange.withValues(alpha: 0.2) : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                   color: sel ? AppColors.orange : AppColors.border, width: 2),
@@ -389,7 +390,8 @@ class _IqroReaderScreenState extends State<IqroReaderScreen> {
           onTap: () => _select(i),
           child: Container(
             decoration: BoxDecoration(
-              color: sel ? AppColors.orange.withValues(alpha: 0.2) : Colors.white,
+              color:
+                  sel ? AppColors.orange.withValues(alpha: 0.2) : Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                   color: sel ? AppColors.orange : AppColors.border, width: 2),

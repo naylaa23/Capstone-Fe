@@ -4,9 +4,8 @@ class ApiSession {
     defaultValue: 'https://qalamku.strkom.id/api',
   );
 
-  /// Isi dengan OAuth 2.0 Web Client ID dari Google Cloud Console
-  /// (harus sama dengan GOOGLE_CLIENT_ID di .env qalamku-backend).
-  static const String googleWebClientId = '623767658536-1q93qr88m4pbshla7nad9vfmbbkfma21.apps.googleusercontent.com';
+  static const String googleWebClientId =
+      '623767658536-1q93qr88m4pbshla7nad9vfmbbkfma21.apps.googleusercontent.com';
 
   static String accessToken = '';
   static String userName = 'Pengguna';
@@ -19,5 +18,32 @@ class ApiSession {
       'ngrok-skip-browser-warning': 'true',
       if (activeToken.isNotEmpty) 'Authorization': 'Bearer $activeToken',
     };
+  }
+
+  /// Header untuk upload multipart (tanpa Content-Type JSON).
+  static Map<String, String> authHeaders({String? token}) {
+    final activeToken =
+        (token != null && token.isNotEmpty) ? token : accessToken;
+    return {
+      'ngrok-skip-browser-warning': 'true',
+      if (activeToken.isNotEmpty) 'Authorization': 'Bearer $activeToken',
+    };
+  }
+
+  /// Mengubah path relatif server (/uploads/...) menjadi URL penuh.
+  static String? resolveAssetUrl(String? raw) {
+    final value = raw?.trim() ?? '';
+    if (value.isEmpty) return null;
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return value;
+    }
+    if (value.startsWith('/')) {
+      final uri = Uri.parse(baseUrl);
+      final portPart = (uri.hasPort && uri.port != 80 && uri.port != 443)
+          ? ':${uri.port}'
+          : '';
+      return '${uri.scheme}://${uri.host}$portPart$value';
+    }
+    return null;
   }
 }

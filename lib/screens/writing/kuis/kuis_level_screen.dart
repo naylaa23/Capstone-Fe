@@ -16,7 +16,7 @@ class QuizLevelsScreen extends StatefulWidget {
 }
 
 class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
-  static const String _baseUrl = 'http://localhost:3000/api';
+  static const String _baseUrl = 'https://qalamku.strkom.id/api';
 
   static const Color _background = Color(0xFFFFF3D6);
   static const Color _navy = Color(0xFF2A1B6B);
@@ -161,8 +161,7 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
   Future<void> _tampilkanKuisSelesai() async {
     const benar = _jumlahLevel;
     const bintangBaru = benar * _bintangPerLevel;
-    final bintangTerisi =
-        (benar / _jumlahLevel * _maksBintangDialog).round();
+    final bintangTerisi = (benar / _jumlahLevel * _maksBintangDialog).round();
     final total = _jumlahBintang;
 
     final aksi = await tampilkanKuisSelesaiDialog(
@@ -213,8 +212,7 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
                       child: const SizedBox(
                         width: 44,
                         height: 44,
-                        child:
-                            Icon(Icons.chevron_left, size: 26, color: _navy),
+                        child: Icon(Icons.chevron_left, size: 26, color: _navy),
                       ),
                     ),
                   ),
@@ -256,7 +254,6 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-
               const Text(
                 'Huruf sambung: 10 level, 1 soal tiap level',
                 style: TextStyle(
@@ -266,7 +263,6 @@ class _QuizLevelsScreenState extends State<QuizLevelsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-
               for (final g in _groups) ...[
                 _GroupSection(
                   group: g,
@@ -340,7 +336,6 @@ class _GroupSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-
         Row(
           children: [
             for (int i = 0; i < group.levels.length; i++) ...[

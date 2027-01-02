@@ -45,7 +45,7 @@ class RoomKuisScreen extends StatefulWidget {
 }
 
 class _RoomKuisScreenState extends State<RoomKuisScreen> {
-  static const String _baseUrl = 'http://localhost:3000/api';
+  static const String _baseUrl = 'https://qalamku.strkom.id/api';
 
   static const Color _bg = Color(0xFFFFF3D6);
   static const Color _purple = Color(0xFF4B2BBF);
