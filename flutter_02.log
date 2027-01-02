@@ -1,0 +1,84 @@
+Flutter crash report.
+Please report a bug at https://github.com/flutter/flutter/issues.
+
+## command
+
+flutter pub get
+
+## exception
+
+PathExistsException: PathExistsException: Cannot create link, path = 'D:\qalamku\windows\flutter\ephemeral\.plugin_symlinks\image_picker_windows' (OS Error: Cannot create a file when that file already exists, errno = 183)
+
+```
+#0      _Link.throwIfError (dart:io/link.dart:358:7)
+#1      _Link.createSync (dart:io/link.dart:276:5)
+#2      ForwardingLink.createSync (package:file/src/forwarding/forwarding_link.dart:20:16)
+#3      ErrorHandlingLink.createSync.<anonymous closure> (package:flutter_tools/src/base/error_handling_io.dart:893:22)
+#4      _runSync (package:flutter_tools/src/base/error_handling_io.dart:1118:16)
+#5      ErrorHandlingLink.createSync (package:flutter_tools/src/base/error_handling_io.dart:892:5)
+#6      _createPlatformPluginSymlinks (package:flutter_tools/src/flutter_plugins.dart:1276:12)
+#7      createPluginSymlinks (package:flutter_tools/src/flutter_plugins.dart:1193:5)
+#8      refreshPluginsList (package:flutter_tools/src/flutter_plugins.dart:1333:5)
+<asynchronous suspension>
+#9      FlutterProject.ensureReadyForPlatformSpecificTooling (package:flutter_tools/src/project.dart:445:5)
+<asynchronous suspension>
+#10     PackagesGetCommand.runCommand.<anonymous closure> (package:flutter_tools/src/commands/packages.dart:409:11)
+<asynchronous suspension>
+#11     Pool.forEach.run (package:pool/pool.dart:183:19)
+<asynchronous suspension>
+#12     Pool.withResource (package:pool/pool.dart:127:14)
+<asynchronous suspension>
+#13     Future.wait.<anonymous closure> (dart:async/future.dart:567:21)
+<asynchronous suspension>
+#14     Pool.forEach.onListen.<anonymous closure> (package:pool/pool.dart:203:23)
+<asynchronous suspension>
+#15     _StreamController.close (dart:async/stream_controller.dart:640:3)
+<asynchronous suspension>
+#16     _nullDataHandler (dart:async/stream_impl.dart:549:1)
+<asynchronous suspension>
+```
+
+## flutter doctor
+
+```
+[32m[✓][39m Flutter (Channel stable, 3.47.6, on Microsoft Windows [Version 10.0.26300.10251], locale en-ID) [565ms]
+    [32m•[39m Flutter version 3.47.6 on channel stable at C:\src\flutter
+    [32m•[39m Upstream repository https://github.com/flutter/flutter.git
+    [32m•[39m Framework revision 5fc346839b (3 months ago), 2026-09-30 15:02:49 -0700
+    [32m•[39m Engine revision 692136cb65
+    [32m•[39m Dart version 3.13.5
+    [32m•[39m DevTools version 2.60.0
+    [32m•[39m Feature flags: enable-web, enable-linux-desktop, enable-macos-desktop, enable-windows-desktop, enable-android,
+      enable-ios, cli-animations, enable-native-assets, enable-record-use, enable-swift-package-manager,
+      omit-legacy-version-file, enable-lldb-debugging, enable-uiscene-migration
+
+[32m[✓][39m Windows Version (Windows 11 or higher, 26H2, 2009) [1,960ms]
+
+[32m[✓][39m Android toolchain - develop for Android devices (Android SDK version 37.0.0) [1,057ms]
+    [32m•[39m Android SDK at C:\Users\NAYLA\AppData\Local\Android\sdk
+    [32m•[39m Emulator version 37.2.12.0 (build_id 16428233) (CL:N/A)
+    [32m•[39m Platform android-37.0, build-tools 37.0.0
+    [32m•[39m Java binary at: C:\Program Files\Android\Android Studio\jbr\bin\java
+      This is the JDK bundled with the latest Android Studio installation on this machine.
+      To manually set the JDK path, use: `flutter config --jdk-dir="path/to/jdk"`.
+    [32m•[39m Java version OpenJDK Runtime Environment (build 25.0.3+-15898627-b508.16)
+    [32m•[39m All Android licenses accepted.
+
+[32m[✓][39m Chrome - develop for the web [17ms]
+    [32m•[39m Chrome at C:\Program Files\Google\Chrome\Application\chrome.exe
+
+[31m[✗][39m Visual Studio - develop Windows apps [15ms]
+    [31m✗[39m Visual Studio not installed; this is necessary to develop Windows apps.
+      Download at https://visualstudio.microsoft.com/downloads/.
+      Please install the "Desktop development with C++" workload, including all of its default components
+
+[32m[✓][39m Connected device (3 available) [598ms]
+    [32m•[39m Windows (desktop) • windows • windows-x64    • Microsoft Windows [Version 10.0.26300.10251]
+    [32m•[39m Chrome (web)      • chrome  • web-javascript • Google Chrome 158.0.8127.108
+    [32m•[39m Edge (web)        • edge    • web-javascript • Microsoft Edge 159.0.4402.55
+
+[32m[✓][39m Network resources [2.5s]
+    [32m•[39m All expected network resources are available.
+
+[33m![39m Doctor found issues in 1 category.
+```

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,10 +17,13 @@ export 'iqro_halaman_screen.dart';
 
 /// Tampilan layar halaman Iqro, dipakai oleh semua halaman.
 /// [data] = null berarti isi halaman belum tersedia.
+///
+/// [totalHalaman] boleh diisi per halaman. Kalau dikosongkan:
+/// Jilid 1 = 32 halaman, Jilid 2 = 30 halaman.
 class IqroHalamanView extends StatefulWidget {
   final int jilid;
   final int halaman;
-  final int totalHalaman;
+  final int? totalHalaman;
   final IqroHalaman? data;
 
   const IqroHalamanView({
@@ -29,7 +31,7 @@ class IqroHalamanView extends StatefulWidget {
     required this.halaman,
     required this.data,
     this.jilid = 1,
-    this.totalHalaman = 30,
+    this.totalHalaman,
   });
 
   @override
@@ -44,7 +46,6 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
   static const Color _background = Color(0xFFFFF3D6);
   static const Color _navy = Color(0xFF2A1B6B);
   static const Color _purple = Color(0xFF6C3FD6);
-  static const Color _blue = Color(0xFF2F80ED);
   static const Color _yellow = Color(0xFFFFC83A);
   static const Color _green = Color(0xFF1FA64A);
 
@@ -57,7 +58,6 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
   /// sudah selesai mengecek.
   static const bool _tampilkanNamaFile = false;
 
-  final FlutterTts _tts = FlutterTts();
   final IqroAudio _audio = IqroAudio();
   StreamSubscription<void>? _selesaiSub;
 
@@ -68,8 +68,11 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
   bool _saving = false;
   int? _serverPageId;
 
+  int get _total =>
+      widget.totalHalaman ?? (widget.jilid == 2 ? 30 : 32);
+
   bool get _adaSebelumnya => widget.halaman > 1;
-  bool get _adaBerikutnya => widget.halaman < widget.totalHalaman;
+  bool get _adaBerikutnya => widget.halaman < _total;
 
   @override
   void initState() {
@@ -126,14 +129,12 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
   @override
   void dispose() {
     _selesaiSub?.cancel();
-    _tts.stop();
     _audio.dispose();
     super.dispose();
   }
 
   // Putar audio satu balok yang diketuk
   Future<void> _putarBalok(int baris, int balok) async {
-    await _tts.stop();
     if (!mounted) return;
     setState(() => _balokAktif = (baris, balok));
 
@@ -169,31 +170,9 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
     }
   }
 
-  Future<void> _dengar() async {
-    final d = widget.data;
-    if (d == null) return;
-
-    try {
-      await _audio.berhenti();
-      if (mounted) setState(() => _balokAktif = null);
-      await _tts.stop();
-      await _tts.setLanguage('ar');
-      await _tts.setSpeechRate(0.35);
-      await _tts.speak(d.baris.expand((r) => r).join(' '));
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Suara belum bisa diputar di perangkat ini'),
-        ),
-      );
-    }
-  }
-
   // Pindah ke halaman lain lewat router (tiap halaman = satu file).
   // Jilid 2 memakai router Jilid 2, selain itu memakai router Jilid 1.
   void _pindah(int arah) {
-    _tts.stop();
     _audio.berhenti();
 
     final tujuan = widget.jilid == 2
@@ -209,12 +188,11 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
   /// Dipanggil setelah halaman ditandai selesai. Kalau ini halaman terakhir
   /// jilid, tampilkan layar "Lencana Baru!" (sekali saja per jilid).
   Future<void> _tampilkanLencana() async {
-    if (widget.halaman != widget.totalHalaman) return;
+    if (widget.halaman != _total) return;
     if (!mounted) return;
 
     final jilid1 = widget.jilid == 1;
 
-    _tts.stop();
     _audio.berhenti();
 
     final lanjut = await LencanaTrigger.bukaSekali(
@@ -320,10 +298,8 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
             children: [
               _header(),
               const SizedBox(height: 14),
-              _tombolDengarBacaan(),
-              const SizedBox(height: 10),
               Text(
-                'Halaman ${widget.halaman} dari ${widget.totalHalaman}',
+                'Halaman ${widget.halaman} dari $_total',
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -381,32 +357,7 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
     );
   }
 
-  Widget _tombolDengarBacaan() {
-    return SizedBox(
-      width: double.infinity,
-      height: 46,
-      child: ElevatedButton.icon(
-        onPressed: widget.data == null ? null : _dengar,
-        icon: const Icon(Icons.music_note_rounded, size: 18),
-        label: const Text(
-          'Dengar bacaan',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: _blue,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: _blue.withValues(alpha: 0.45),
-          disabledForegroundColor: Colors.white70,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Sebelumnya, Dengar, Berikutnya
+  // Sebelumnya dan Berikutnya
   Widget _navigasi() {
     return Row(
       children: [
@@ -415,13 +366,6 @@ class _IqroHalamanViewState extends State<IqroHalamanView> {
           _yellow,
           _navy,
           _adaSebelumnya ? () => _pindah(-1) : null,
-        ),
-        const SizedBox(width: 10),
-        _tombol(
-          'Dengar',
-          _purple,
-          Colors.white,
-          widget.data == null ? null : _dengar,
         ),
         const SizedBox(width: 10),
         _tombol(

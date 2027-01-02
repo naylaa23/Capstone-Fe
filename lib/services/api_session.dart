@@ -1,7 +1,7 @@
 class ApiSession {
   static const String baseUrl = String.fromEnvironment(
     'BASE_URL',
-    defaultValue: 'http://localhost:3000/api',
+    defaultValue: 'https://qalamku.strkom.id/api',
   );
 
   /// Isi dengan OAuth 2.0 Web Client ID dari Google Cloud Console
